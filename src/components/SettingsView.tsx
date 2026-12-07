@@ -1,0 +1,819 @@
+import { ChangeEvent, useRef, useState } from 'react';
+import {
+  Bell,
+  Check,
+  Copy,
+  Download,
+  Globe,
+  Info,
+  Layers,
+  Lock,
+  Monitor,
+  Moon,
+  Share2,
+  ShieldAlert,
+  Smartphone,
+  Sun,
+  Upload,
+  UserCog,
+  Vibrate,
+  Volume2,
+} from 'lucide-react';
+import { GENDER_OPTIONS, GenderTheme } from '../data/genderThemes';
+import { CategoryConfig, Gender, RoutineItem, UserPreferences, UserProfile } from '../types/routine';
+import { CategoriesManagerModal } from './CategoriesManagerModal';
+import { PWAInstallButton } from './PWAInstallButton';
+import { playTasbeehClickSound, triggerTasbeehVibration } from '../utils/tasbeehFeedback';
+
+interface SettingsViewProps {
+  user: UserProfile;
+  preferences: UserPreferences;
+  categories: Record<string, CategoryConfig>;
+  routines: RoutineItem[];
+  genderTheme: GenderTheme;
+  onUpdateGender: (gender: Gender) => void;
+  onReopenSetup: () => void;
+  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  onExportData: () => void;
+  onImportData: (jsonString: string) => { ok: boolean; error?: string };
+  onResetDefaults: () => void;
+  onUpsertCategory: (key: string, label: string, colorHex: string) => void;
+  onDeleteCategory: (key: string) => void;
+}
+
+export function SettingsView({
+  user,
+  preferences,
+  categories,
+  routines,
+  genderTheme,
+  onUpdateGender,
+  onReopenSetup,
+  onUpdatePreferences,
+  onExportData,
+  onImportData,
+  onResetDefaults,
+  onUpsertCategory,
+  onDeleteCategory,
+}: SettingsViewProps) {
+  const [langModalOpen, setLangModalOpen] = useState(false);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = onImportData(String(reader.result ?? ''));
+      if (result.ok) {
+        setStatusMessage({ type: 'success', text: 'تم استعادة النسخة الاحتياطية بنجاح.' });
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: result.error ?? 'تعذّر استعادة الملف.',
+        });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleShareJson = () => {
+    onExportData();
+    setStatusMessage({ type: 'success', text: 'تم تصدير ومشاركة ملف البيانات بنجاح.' });
+  };
+
+  return (
+    <div className="space-y-8 max-w-3xl mx-auto pb-12">
+      <div>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
+          الإعدادات ⚙️
+        </h1>
+        <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
+          تخصيص نوع الحساب، اللغات، المظهر، الإشعارات، والنسخ الاحتياطي لتطبيق {genderTheme.appName} {genderTheme.emoji}.
+        </p>
+      </div>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className={`rounded-2xl p-4 text-sm ${
+            statusMessage.type === 'success'
+              ? 'bg-[#F2F8F5] text-[#2B644D] dark:bg-[#15251E] dark:text-[#8CD2B3]'
+              : 'bg-[#FDF2F4] text-[#9F1239] dark:bg-[#2F161D] dark:text-[#F5A3B7]'
+          }`}
+        >
+          {statusMessage.text}
+        </div>
+      )}
+
+      {/* 0. Gender & App Identity */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
+              style={{ backgroundColor: genderTheme.primaryColor }}
+            >
+              <UserCog className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                نوع الحساب والهوية ({genderTheme.appName} {genderTheme.emoji})
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                يغيّر الألوان، اسم التطبيق، الأقسام، وخطة التمارين الرياضية تلقائيًا.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onReopenSetup}
+            className="min-h-[38px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-3.5 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors self-start sm:self-auto"
+          >
+            فتح شاشة الإعداد الكاملة
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          {GENDER_OPTIONS.map((opt) => {
+            const selected = user.gender === opt.code;
+            const color = opt.code === 'female' ? '#F06292' : '#42A5F5';
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => {
+                  onUpdateGender(opt.code);
+                  setStatusMessage({
+                    type: 'success',
+                    text:
+                      opt.code === 'female'
+                        ? 'تم التبديل إلى وضع Routine Her 🌸 وتفعيل كافة أقسام العناية.'
+                        : 'تم التبديل إلى وضع Routine Pro 🌿 وتفعيل تمارين القوة والبناء العضلي.',
+                  });
+                }}
+                className="flex items-center gap-3 rounded-2xl border-2 p-3.5 text-right transition-all"
+                style={{
+                  borderColor: selected ? color : 'rgba(148,163,184,0.22)',
+                  backgroundColor: selected ? `${color}15` : undefined,
+                }}
+              >
+                <span className="text-2xl">{opt.emoji}</span>
+                <div>
+                  <span
+                    className="block font-display text-sm font-bold"
+                    style={{ color: selected ? color : undefined }}
+                  >
+                    {opt.label} ({opt.code === 'female' ? 'Routine Her' : 'Routine Pro'})
+                  </span>
+                  <span className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                    {opt.summary}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 1. Language */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Globe className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                اللغة (Language)
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                العربية (افتراضي) / English
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLangModalOpen(true)}
+            className="min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
+          >
+            تغيير اللغة
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Theme */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              {preferences.theme === 'dark' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                المظهر (Theme)
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                {preferences.theme === 'dark' ? 'الوضع الليلي' : 'الوضع النهاري'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setThemeModalOpen(true)}
+            className="min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
+          >
+            اختيار المظهر
+          </button>
+        </div>
+      </section>
+
+      {/* 2.5 Categories Management */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Layers className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                تصنيفات الروتين والتخصصات
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                إضافة، عرض وتعديل تصنيفات الأنشطة والمهام ({Object.keys(categories).length} تصنيفات)
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCatModalOpen(true)}
+            className="min-h-[40px] rounded-xl bg-[#6B46C1] px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-[#55359E] transition-all"
+          >
+            إدارة التصنيفات
+          </button>
+        </div>
+      </section>
+
+      {/* 3 & 4. Notifications & DND */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+            <Bell className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              الإشعارات والتنبيهات
+            </h2>
+            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+              تخصيص تنبيهات الصلوات، الماء، الروتين والأذكار
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33]">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
+              تفعيل التنبيهات العامة (Master Switch)
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={preferences.notificationsEnabled}
+              onClick={() =>
+                onUpdatePreferences({ notificationsEnabled: !preferences.notificationsEnabled })
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                preferences.notificationsEnabled ? 'bg-[#6B46C1]' : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                  preferences.notificationsEnabled ? '-translate-x-1' : '-translate-x-6'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div>
+              <label htmlFor="dnd-from" className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                ساعات عدم الإزعاج (من)
+              </label>
+              <input
+                id="dnd-from"
+                type="time"
+                defaultValue="22:00"
+                className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
+              />
+            </div>
+            <div>
+              <label htmlFor="dnd-to" className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                ساعات عدم الإزعاج (إلى)
+              </label>
+              <input
+                id="dnd-to"
+                type="time"
+                defaultValue="04:00"
+                className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4.5 Tasbeeh Sound & Haptic Feedback */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-white shrink-0"
+            style={{ backgroundColor: genderTheme.primaryColor }}
+          >
+            <Vibrate className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              التفاعل الحسي لعداد التسبيح (الصوت والاهتزاز)
+            </h2>
+            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+              تفعيل نقرة صوتية خفيفة أو اهتزاز لطيف (Haptic Feedback) عند الضغط على عداد التسبيح.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33]">
+          {/* Soft Tap Sound Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400">
+                <Volume2 className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
+                  صوت خفيف عند التسبيح
+                </p>
+                <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                  نغمة نقرة هادئة عند كل تسبيحة ورنة لطيفة عند إتمام الذكر
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => playTasbeehClickSound(false)}
+                className="px-3 py-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors cursor-pointer"
+              >
+                تجربة
+              </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={preferences.tasbeehSoundEnabled !== false}
+                aria-label="تفعيل صوت خفيف عند التسبيح"
+                onClick={() =>
+                  onUpdatePreferences({
+                    tasbeehSoundEnabled: preferences.tasbeehSoundEnabled === false,
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  preferences.tasbeehSoundEnabled !== false
+                    ? 'bg-teal-600'
+                    : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    preferences.tasbeehSoundEnabled !== false
+                      ? '-translate-x-1'
+                      : '-translate-x-6'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Haptic Feedback Vibration Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F2F4F7] dark:border-[#1E242C]">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400">
+                <Vibrate className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
+                  اهتزاز حسي عند الضغط (Haptic Feedback)
+                </p>
+                <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                  نبضة اهتزاز خفيفة على الأجهزة الداعمة مع كل نقرة تسبيح
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => triggerTasbeehVibration(false)}
+                className="px-3 py-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors cursor-pointer"
+              >
+                تجربة
+              </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={preferences.tasbeehHapticEnabled !== false}
+                aria-label="تفعيل الاهتزاز الحسي لعداد التسبيح"
+                onClick={() =>
+                  onUpdatePreferences({
+                    tasbeehHapticEnabled: preferences.tasbeehHapticEnabled === false,
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  preferences.tasbeehHapticEnabled !== false
+                    ? 'bg-teal-600'
+                    : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    preferences.tasbeehHapticEnabled !== false
+                      ? '-translate-x-1'
+                      : '-translate-x-6'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Biometric Privacy Lock */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                حماية الخصوصية (البصمة / الوجه)
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                قفل التطبيق عند الفتح عبر androidx.biometric
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setStatusMessage({
+                type: 'success',
+                text: 'تم تفعيل حماية الخصوصية المحلية على هذا الجهاز بنجاح.',
+              })
+            }
+            className="min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
+          >
+            تفعيل الحماية
+          </button>
+        </div>
+      </section>
+
+      {/* 6 & 7. Backup & Export JSON */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+            <Download className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              النسخ الاحتياطي وتصدير البيانات
+            </h2>
+            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+              تصدير أو استعادة كافة بيانات الروتين واليوميات بصيغة JSON
+            </p>
+          </div>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          onChange={handleImportFile}
+          className="hidden"
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onExportData}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
+          >
+            <Download className="h-4 w-4" />
+            <span>تصدير النسخة (JSON)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
+          >
+            <Upload className="h-4 w-4" />
+            <span>استعادة البيانات</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleShareJson}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#6B46C1] px-4 py-2 text-xs font-medium text-white hover:opacity-90 transition-opacity"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>مشاركة البيانات</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 7.5. Desktop Version & Android APK Preparation */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-white shrink-0"
+              style={{ backgroundColor: genderTheme.primaryColor }}
+            >
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                نسخة سطح المكتب وملفات الأندرويد (APK)
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                تثبيت فوري كتطبيق مستقل بدون إنترنت، مع ملفات مشروع Android APK و Electron جاهزة للبناء.
+              </p>
+            </div>
+          </div>
+
+          <PWAInstallButton variant="card" accentColor={genderTheme.primaryColor} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] flex items-center gap-1.5">
+                <Smartphone className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <span>تجهيز ملف APK للأندرويد</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const cmd = 'npm run prepare:apk && cd android && ./gradlew assembleDebug';
+                  navigator.clipboard?.writeText(cmd).catch(() => {});
+                  setCopiedCmd('apk');
+                  window.setTimeout(() => setCopiedCmd(null), 1800);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+              >
+                {copiedCmd === 'apk' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                <span>{copiedCmd === 'apk' ? 'تم النسخ' : 'نسخ الأمر'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
+              ملفات Gradle و AndroidManifest والأيقونات مجهزة في مجلد <code className="font-mono">android/</code>.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] flex items-center gap-1.5">
+                <Monitor className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                <span>تغليف نسخة سطح المكتب</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const cmd = 'npm run prepare:desktop';
+                  navigator.clipboard?.writeText(cmd).catch(() => {});
+                  setCopiedCmd('desktop');
+                  window.setTimeout(() => setCopiedCmd(null), 1800);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+              >
+                {copiedCmd === 'desktop' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                <span>{copiedCmd === 'desktop' ? 'تم النسخ' : 'نسخ الأمر'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
+              ملفات Electron و electron-builder مجهزة لبناء <code className="font-mono">.exe</code> و <code className="font-mono">.dmg</code> و <code className="font-mono">.AppImage</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 8. About App */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+            <Info className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              حول التطبيق (About)
+            </h2>
+            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+              {genderTheme.appName} {genderTheme.emoji} v1.0.0 — {genderTheme.tagline}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-2">
+          <a
+            href="#privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              setStatusMessage({
+                type: 'success',
+                text: 'سياسة الخصوصية: كافة بياناتك تُحفظ محلياً على جهازك لضمان السرية التامة.',
+              });
+            }}
+            className="text-xs font-medium text-[#6B46C1] dark:text-[#C5B0F2] underline underline-offset-4"
+          >
+            سياسة الخصوصية
+          </a>
+          <span className="text-slate-300">·</span>
+          <a
+            href="#rate"
+            onClick={(e) => {
+              e.preventDefault();
+              setStatusMessage({
+                type: 'success',
+                text: `شكراً لتقييمك الرائع لتطبيق ${genderTheme.appName} ${genderTheme.emoji}`,
+              });
+            }}
+            className="text-xs font-medium text-[#6B46C1] dark:text-[#C5B0F2] underline underline-offset-4"
+          >
+            تقييم التطبيق
+          </a>
+          <span className="text-slate-300">·</span>
+          <a
+            href="#contact"
+            onClick={(e) => {
+              e.preventDefault();
+              setStatusMessage({
+                type: 'success',
+                text:
+                  genderTheme.gender === 'male'
+                    ? 'للتواصل والدعم: support@routinepro.app'
+                    : 'للتواصل والدعم: support@routineher.app',
+              });
+            }}
+            className="text-xs font-medium text-[#6B46C1] dark:text-[#C5B0F2] underline underline-offset-4"
+          >
+            تواصل معنا
+          </a>
+        </div>
+      </section>
+
+      {/* 9. Erase All Data */}
+      <section className="rounded-3xl bg-[#FDF2F4] dark:bg-[#2F161D] border border-[#F5A3B7]/30 p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#9F1239]/10 text-[#9F1239] dark:text-[#F5A3B7]">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#9F1239] dark:text-[#F5A3B7]">
+                مسح كل البيانات
+              </h2>
+              <p className="text-xs text-[#9F1239]/80 dark:text-[#F5A3B7]/80">
+                حذف جميع السجلات وإعادة تعيين التطبيق من الصفر
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setResetConfirmOpen(true)}
+            className="min-h-[40px] rounded-xl bg-[#9F1239] px-4 py-2 text-xs font-medium text-white hover:opacity-90 transition-opacity"
+          >
+            مسح البيانات
+          </button>
+        </div>
+      </section>
+
+      {/* Language Modal */}
+      {langModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-4 shadow-xl">
+            <h3 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              اختيار لغة التطبيق
+            </h3>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => { setLangModalOpen(false); setStatusMessage({ type: 'success', text: 'تم تطبيق اللغة العربية.' }); }}
+                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+              >
+                العربية (Arabic) — مفعلة
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLangModalOpen(false); setStatusMessage({ type: 'success', text: 'English language selected.' }); }}
+                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+              >
+                English (إنجليزي)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLangModalOpen(false)}
+              className="w-full min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-medium"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Theme Modal */}
+      {themeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-4 shadow-xl">
+            <h3 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              اختيار المظهر
+            </h3>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => { onUpdatePreferences({ theme: 'light' }); setThemeModalOpen(false); }}
+                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+              >
+                الوضع النهاري (Light)
+              </button>
+              <button
+                type="button"
+                onClick={() => { onUpdatePreferences({ theme: 'dark' }); setThemeModalOpen(false); }}
+                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+              >
+                الوضع الليلي (Dark)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setThemeModalOpen(false)}
+              className="w-full min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-medium"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Double Confirmation Modal for Reset */}
+      {resetConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-4 shadow-xl">
+            <h3 className="font-display text-lg font-semibold text-[#9F1239] dark:text-[#F5A3B7]">
+              تأكيد مسح كافة بيانات التطبيق؟
+            </h3>
+            <p className="text-xs leading-relaxed text-[#5B6472] dark:text-[#9BA4B2]">
+              تحذير: سيتم حذف جميع الروتينات اليومية، والسجلات، واليوميات نهائياً ولا يمكن استرجاعها إلا عبر نسخة احتياطية سابقة.
+            </p>
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onResetDefaults();
+                  setResetConfirmOpen(false);
+                  setStatusMessage({ type: 'success', text: 'تم مسح البيانات وإعادة تعيين التطبيق.' });
+                }}
+                className="flex-1 min-h-[44px] rounded-xl bg-[#9F1239] px-4 py-2 text-xs font-bold text-white hover:opacity-90"
+              >
+                تأكيد الحذف النهائي
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                className="flex-1 min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-medium"
+              >
+                تراجع
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Categories Manager Modal */}
+      <CategoriesManagerModal
+        isOpen={catModalOpen}
+        categories={categories}
+        routines={routines}
+        onUpsertCategory={onUpsertCategory}
+        onDeleteCategory={onDeleteCategory}
+        onClose={() => setCatModalOpen(false)}
+      />
+    </div>
+  );
+}

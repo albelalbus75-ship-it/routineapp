@@ -1,0 +1,653 @@
+import { useCallback, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Pause, Play, X } from 'lucide-react';
+import { AdhkarView } from './components/AdhkarView';
+import { AsmaAllahView } from './components/AsmaAllahView';
+import { FitnessView } from './components/FitnessView';
+import { FloatingBottomBar } from './components/FloatingBottomBar';
+import { FocusTimerSheet } from './components/FocusTimerSheet';
+import { HadithView } from './components/HadithView';
+import { HijriCalendarView } from './components/HijriCalendarView';
+import { HisnAlMuslimView } from './components/HisnAlMuslimView';
+import { IslamicEventsView } from './components/IslamicEventsView';
+import { JournalView } from './components/JournalView';
+import { KnowledgeView } from './components/KnowledgeView';
+import { LampLogin } from './components/LampLogin';
+import { DeveloperContactModal } from './components/DeveloperContactModal';
+import { DraggableTasbeehWidget } from './components/DraggableTasbeehWidget';
+import { LeftSideDock } from './components/LeftSideDock';
+import { NavigationDrawer } from './components/NavigationDrawer';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PrayerTimesView } from './components/PrayerTimesView';
+import { QiblaCompassView } from './components/QiblaCompassView';
+import { QuranView } from './components/QuranView';
+import { RhythmView } from './components/RhythmView';
+import { RoutineEditorSheet } from './components/RoutineEditorSheet';
+import { RoutinesView } from './components/RoutinesView';
+import { SelfCareScreen } from './components/SelfCareScreen';
+import { SettingsView } from './components/SettingsView';
+import { SpiritualGoalsView } from './components/SpiritualGoalsView';
+import { SpiritualHubView } from './components/SpiritualHubView';
+import { StatsHubView } from './components/StatsHubView';
+import { SurahReaderView } from './components/SurahReaderView';
+import { TodayView } from './components/TodayView';
+import { WaterView } from './components/WaterView';
+import { toDateKey } from './data/defaults';
+import { getGenderTheme } from './data/genderThemes';
+import { ALL_114_SURAHS } from './data/quranData';
+import { useQuranAudio } from './hooks/useQuranAudio';
+import { useRoutineStore } from './hooks/useRoutineStore';
+import { AppTab, Gender, RoutineItem, RoutineTemplate } from './types/routine';
+import { QuranLastRead, SurahMeta } from './types/quran';
+import { SpiritualSectionType } from './types/spiritual';
+import { registerSW } from 'virtual:pwa-register';
+
+interface NavSnapshot {
+  tab: AppTab;
+  spiritualSubSection: 'hub' | SpiritualSectionType;
+  selectedSurah: SurahMeta | null;
+}
+
+export default function App() {
+  const {
+    state,
+    getLogForDate,
+    toggleRoutineCompletion,
+    toggleStepCompletion,
+    markRoutineDone,
+    updateWater,
+    updateDailyCheckIn,
+    upsertRoutine,
+    toggleRoutineEnabled,
+    deleteRoutine,
+    toggleRoutineDay,
+    updateUserProfile,
+    updateCycleSettings,
+    updatePreferences,
+    resetToDefaults,
+    importData,
+    exportData,
+    upsertCategory,
+    deleteCategory,
+    saveJournalEntry,
+    toggleSelfCareActivity,
+    addSelfCareActivity,
+    deleteSelfCareActivity,
+    setupAccount,
+    updateGender,
+    logWorkout,
+    deleteWorkoutLog,
+  } = useRoutineStore();
+
+  const [activeTab, setActiveTab] = useState<AppTab>('today');
+  const [spiritualSubSection, setSpiritualSubSection] = useState<'hub' | SpiritualSectionType>('hub');
+  const [selectedSurah, setSelectedSurah] = useState<SurahMeta | null>(null);
+  const [historyStack, setHistoryStack] = useState<NavSnapshot[]>([]);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem('smart_salary_active_session_user'));
+    } catch {
+      return false;
+    }
+  });
+  const [showDeveloperContact, setShowDeveloperContact] = useState<boolean>(false);
+
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [timerRoutine, setTimerRoutine] = useState<RoutineItem | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingRoutine, setEditingRoutine] = useState<RoutineItem | null>(null);
+  const [showSetupScreen, setShowSetupScreen] = useState(false);
+  const [quranLastRead, setQuranLastRead] = useState<QuranLastRead | null>(() => {
+    try {
+      const saved = localStorage.getItem('routineher_quran_last_read');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const quranAudio = useQuranAudio();
+
+  const navigateTo = useCallback(
+    (next: Partial<NavSnapshot>) => {
+      const targetTab = next.tab ?? activeTab;
+      const targetSub = next.spiritualSubSection ?? (next.tab ? 'hub' : spiritualSubSection);
+      const targetSurah =
+        next.selectedSurah !== undefined ? next.selectedSurah : next.tab ? null : selectedSurah;
+
+      if (
+        targetTab === activeTab &&
+        targetSub === spiritualSubSection &&
+        targetSurah?.number === selectedSurah?.number
+      ) {
+        return;
+      }
+
+      setHistoryStack((prev) => [
+        ...prev.slice(-29),
+        {
+          tab: activeTab,
+          spiritualSubSection,
+          selectedSurah,
+        },
+      ]);
+
+      setActiveTab(targetTab);
+      setSpiritualSubSection(targetSub);
+      setSelectedSurah(targetSurah);
+    },
+    [activeTab, spiritualSubSection, selectedSurah]
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: AppTab) => {
+      navigateTo({
+        tab,
+        spiritualSubSection: 'hub',
+        selectedSurah: null,
+      });
+    },
+    [navigateTo]
+  );
+
+  const handleSelectSpiritualSection = useCallback(
+    (section: SpiritualSectionType) => {
+      if (section === 'quran') {
+        navigateTo({ tab: 'quran', spiritualSubSection: 'hub', selectedSurah: null });
+      } else if (section === 'adhkar') {
+        navigateTo({ tab: 'adhkar', spiritualSubSection: 'hub', selectedSurah: null });
+      } else if (section === 'prayer') {
+        navigateTo({ tab: 'prayer', spiritualSubSection: 'hub', selectedSurah: null });
+      } else {
+        navigateTo({ tab: 'spiritual', spiritualSubSection: section, selectedSurah: null });
+      }
+    },
+    [navigateTo]
+  );
+
+  const handleSelectSurah = useCallback(
+    (surah: SurahMeta) => {
+      navigateTo({ tab: 'quran', selectedSurah: surah });
+    },
+    [navigateTo]
+  );
+
+  const canGoBack =
+    historyStack.length > 0 ||
+    selectedSurah !== null ||
+    (activeTab === 'spiritual' && spiritualSubSection !== 'hub') ||
+    activeTab !== 'today';
+
+  const handleStepBack = useCallback(() => {
+    if (historyStack.length > 0) {
+      const prev = historyStack[historyStack.length - 1];
+      setHistoryStack((stack) => stack.slice(0, -1));
+      setActiveTab(prev.tab);
+      setSpiritualSubSection(prev.spiritualSubSection);
+      setSelectedSurah(prev.selectedSurah);
+      return;
+    }
+
+    if (selectedSurah !== null) {
+      setSelectedSurah(null);
+      return;
+    }
+
+    if (activeTab === 'spiritual' && spiritualSubSection !== 'hub') {
+      setSpiritualSubSection('hub');
+      return;
+    }
+
+    if (activeTab !== 'today') {
+      setActiveTab('today');
+    }
+  }, [historyStack, selectedSurah, activeTab, spiritualSubSection]);
+
+  const handleUpdateLastRead = useCallback(
+    (surahNumber: number, surahName: string, ayahNumber: number) => {
+      const item: QuranLastRead = { surahNumber, surahName, ayahNumber, timestamp: Date.now() };
+      setQuranLastRead(item);
+      try {
+        localStorage.setItem('routineher_quran_last_read', JSON.stringify(item));
+      } catch {}
+    },
+    []
+  );
+
+  const genderTheme = getGenderTheme(state.user.gender);
+
+  // Register PWA service worker for offline & desktop/mobile install support
+  useEffect(() => {
+    registerSW({ immediate: true });
+  }, []);
+
+  // Keep document title synced with active GenderTheme (Routine Her / Routine Pro)
+  useEffect(() => {
+    document.title = `${genderTheme.appName} ${genderTheme.emoji} — ${genderTheme.tagline}`;
+  }, [genderTheme]);
+
+  // If gender switches to male while on Cycle tab, navigate safely to Today
+  useEffect(() => {
+    if (!genderTheme.showCycleTracking && activeTab === 'rhythm') {
+      setActiveTab('today');
+    }
+  }, [genderTheme.showCycleTracking, activeTab]);
+
+  const handleSwitchGender = (nextGender: Gender) => {
+    updateGender(nextGender);
+    if (nextGender === 'male' && activeTab === 'rhythm') {
+      setActiveTab('today');
+    }
+  };
+
+  // Standalone Lamp Desk Login, User Management & Account Setup Screen (Merged)
+  if (!isAuthenticated || showSetupScreen) {
+    return (
+      <>
+        <LampLogin
+          initialSetupMode={showSetupScreen || !state.user.accountSetupCompleted}
+          onLoginSuccess={(user) => {
+            setupAccount({
+              fullName: user.name,
+              username: user.username,
+              gender: user.gender,
+              phone: user.phone,
+              pin: user.hashedPin,
+            });
+            setIsAuthenticated(true);
+            setShowSetupScreen(false);
+          }}
+          onCloseOrSkip={() => {
+            setIsAuthenticated(true);
+            setShowSetupScreen(false);
+          }}
+          onOpenContact={() => setShowDeveloperContact(true)}
+          supportPhone="+967 775 526 937"
+          supportWhatsapp="https://wa.me/967775526937"
+        />
+        <DeveloperContactModal
+          isOpen={showDeveloperContact}
+          onClose={() => setShowDeveloperContact(false)}
+        />
+      </>
+    );
+  }
+
+  const selectedDateKey = toDateKey(selectedDate);
+  const currentLog = getLogForDate(selectedDateKey);
+
+  const handleOpenNewRoutine = () => {
+    setEditingRoutine(null);
+    setEditorOpen(true);
+  };
+
+  const handleOpenEditRoutine = (routine: RoutineItem) => {
+    setEditingRoutine(routine);
+    setEditorOpen(true);
+  };
+
+  const handleAddTemplate = (template: RoutineTemplate) => {
+    upsertRoutine({
+      title: template.title,
+      block: template.block,
+      category: template.category,
+      scheduledTime: template.scheduledTime,
+      durationMinutes: template.durationMinutes,
+      iconName: template.iconName,
+      daysOfWeek: template.daysOfWeek,
+      steps: template.steps.map((label, idx) => ({
+        id: `tpl-step-${Date.now()}-${idx}`,
+        label,
+      })),
+      notes: template.notes,
+    });
+  };
+
+  const todayDow = new Date().getDay();
+  const scheduledToday = state.routines.filter(
+    (r) => r.enabled && r.daysOfWeek.includes(todayDow)
+  ).length;
+  const completedTodayCount = currentLog.completedRoutineIds.filter((id) =>
+    state.routines.some((r) => r.id === id && r.enabled && r.daysOfWeek.includes(todayDow))
+  ).length;
+
+  return (
+    <div
+      dir="rtl"
+      className="min-h-screen bg-[#F7F8FA] text-[#181D24] dark:bg-[#0F1215] dark:text-[#F1F4F8] transition-colors duration-150"
+    >
+      <NavigationDrawer
+        activeTab={activeTab}
+        activeSpiritualSection={spiritualSubSection}
+        onSelectTab={handleSelectTab}
+        onSelectSpiritualSection={handleSelectSpiritualSection}
+        canGoBack={canGoBack}
+        onStepBack={handleStepBack}
+        onOpenNewRoutine={handleOpenNewRoutine}
+        userName={state.user.name || 'المستخدم'}
+        streakDays={7}
+        completedToday={completedTodayCount}
+        totalToday={scheduledToday}
+        isDarkTheme={state.preferences.theme === 'dark'}
+        onThemeToggle={(dark) =>
+          updatePreferences({ theme: dark ? 'dark' : 'light' })
+        }
+        genderTheme={genderTheme}
+        onSwitchGender={handleSwitchGender}
+        onReopenSetup={() => setShowSetupScreen(true)}
+        onOpenContact={() => setShowDeveloperContact(true)}
+        onLockApp={() => setIsAuthenticated(false)}
+        hideGenderSwitch={true}
+      />
+
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-24">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${activeTab}-${spiritualSubSection}-${selectedSurah?.number ?? 'list'}-${state.user.gender}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+          >
+            {activeTab === 'today' && (
+              <TodayView
+                user={state.user}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                routines={state.routines}
+                log={currentLog}
+                allLogs={state.logs}
+                cycle={state.cycle}
+                onToggleRoutine={(routineId) =>
+                  toggleRoutineCompletion(selectedDateKey, routineId)
+                }
+                onToggleStep={(routineId, stepId) =>
+                  toggleStepCompletion(selectedDateKey, routineId, stepId)
+                }
+                onUpdateWater={(delta) => updateWater(selectedDateKey, delta)}
+                onUpdateCheckIn={(patch) => updateDailyCheckIn(selectedDateKey, patch)}
+                onStartTimer={(routine) => setTimerRoutine(routine)}
+                onEditRoutine={handleOpenEditRoutine}
+                onOpenNewRoutine={handleOpenNewRoutine}
+                onGoToAdhkar={() => {
+                  setActiveTab('adhkar');
+                  setSpiritualSubSection('hisn');
+                }}
+              />
+            )}
+
+            {activeTab === 'fitness' && (
+              <FitnessView
+                gender={state.user.gender}
+                genderTheme={genderTheme}
+                workoutLogs={state.workoutLogs ?? []}
+                onLogWorkout={logWorkout}
+                onDeleteWorkoutLog={deleteWorkoutLog}
+              />
+            )}
+
+            {activeTab === 'prayer' && (
+              <PrayerTimesView logs={state.logs} genderTheme={genderTheme} />
+            )}
+
+            {activeTab === 'spiritual' &&
+              (() => {
+                switch (spiritualSubSection) {
+                  case 'hisn':
+                    return <HisnAlMuslimView genderTheme={genderTheme} />;
+                  case 'calendar':
+                    return <HijriCalendarView genderTheme={genderTheme} />;
+                  case 'goals':
+                    return <SpiritualGoalsView genderTheme={genderTheme} />;
+                  case 'hadith':
+                    return <HadithView genderTheme={genderTheme} />;
+                  case 'asma':
+                    return <AsmaAllahView genderTheme={genderTheme} />;
+                  case 'knowledge':
+                    return <KnowledgeView genderTheme={genderTheme} />;
+                  case 'events':
+                    return <IslamicEventsView genderTheme={genderTheme} />;
+                  default:
+                    return (
+                      <SpiritualHubView
+                        genderTheme={genderTheme}
+                        onNavigateTab={handleSelectTab}
+                        onSelectSubSection={handleSelectSpiritualSection}
+                      />
+                    );
+                }
+              })()}
+
+            {activeTab === 'quran' &&
+              (selectedSurah ? (
+                <SurahReaderView
+                  surah={selectedSurah}
+                  genderTheme={genderTheme}
+                  lastRead={quranLastRead}
+                  audio={quranAudio}
+                  onSelectSurah={handleSelectSurah}
+                  onUpdateLastRead={handleUpdateLastRead}
+                />
+              ) : (
+                <QuranView
+                  genderTheme={genderTheme}
+                  lastRead={quranLastRead}
+                  audio={quranAudio}
+                  onSelectSurah={handleSelectSurah}
+                />
+              ))}
+
+            {activeTab === 'water' && (
+              <WaterView
+                logs={state.logs}
+                dailyWaterGoal={state.preferences.dailyWaterGoal}
+                gender={state.user.gender}
+                onUpdateWater={(dateKey, delta) => updateWater(dateKey, delta)}
+              />
+            )}
+
+            {activeTab === 'adhkar' && (
+              <AdhkarView
+                logs={state.logs}
+                genderTheme={genderTheme}
+                onUpdateAdhkarCount={() => {}}
+              />
+            )}
+
+            {activeTab === 'qibla' && <QiblaCompassView gender={state.user.gender} />}
+
+            {activeTab === 'stats' && (
+              <StatsHubView
+                gender={state.user.gender}
+                logs={state.logs}
+                routines={state.routines}
+                onOpenAdhkar={() => handleSelectTab('adhkar')}
+              />
+            )}
+
+            {activeTab === 'focus' && (
+              <div className="py-16 text-center space-y-4">
+                <h2 className="font-display text-2xl font-bold">🍅 مؤقت التركيز (بومودورو)</h2>
+                <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
+                  {state.user.gender === 'female'
+                    ? 'استخدمي مؤقت جلسات العمل المدمج في أي وقت من تفاصيل الروتين اليومي لإنجاز عميق دون تشتت.'
+                    : 'استخدم مؤقت جلسات العمل المدمج في أي وقت من تفاصيل الروتين اليومي لإنجاز عميق دون تشتت.'}
+                </p>
+              </div>
+            )}
+
+            {activeTab === 'routines' && (
+              <RoutinesView
+                routines={state.routines}
+                gender={state.user.gender}
+                onToggleDay={toggleRoutineDay}
+                onToggleEnabled={toggleRoutineEnabled}
+                onEditRoutine={handleOpenEditRoutine}
+                onDeleteRoutine={deleteRoutine}
+                onOpenNewRoutine={handleOpenNewRoutine}
+                onAddTemplate={handleAddTemplate}
+              />
+            )}
+
+            {activeTab === 'rhythm' && genderTheme.showCycleTracking && (
+              <RhythmView
+                routines={state.routines}
+                logs={state.logs}
+                cycle={state.cycle}
+                cycleTrackingEnabled={state.user.cycleTrackingEnabled}
+                onToggleCycleTracking={(enabled) =>
+                  updateUserProfile({ cycleTrackingEnabled: enabled })
+                }
+                onUpdateCycle={updateCycleSettings}
+              />
+            )}
+
+            {activeTab === 'journal' && (
+              <JournalView
+                user={state.user}
+                logs={state.logs}
+                routines={state.routines}
+                preferences={state.preferences}
+                onUpdateUser={updateUserProfile}
+                onUpdateTodayReflection={(reflection) =>
+                  updateDailyCheckIn(toDateKey(new Date()), { reflection })
+                }
+                onUpdatePreferences={updatePreferences}
+                onExportData={exportData}
+                onImportData={importData}
+                onResetDefaults={resetToDefaults}
+              />
+            )}
+
+            {activeTab === 'selfcare' && (
+              <SelfCareScreen
+                currentDateKey={selectedDateKey}
+                gender={state.user.gender}
+                activities={state.selfCareActivities[selectedDateKey] ?? []}
+                journalEntry={state.journalEntries[selectedDateKey]}
+                journalHistory={Object.values(state.journalEntries).sort(
+                  (a, b) => b.createdAt - a.createdAt
+                )}
+                gratitudeStreak={7}
+                onSaveJournal={saveJournalEntry}
+                onToggleActivity={toggleSelfCareActivity}
+                onAddActivity={addSelfCareActivity}
+                onDeleteActivity={deleteSelfCareActivity}
+              />
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsView
+                user={state.user}
+                preferences={state.preferences}
+                categories={state.categories}
+                routines={state.routines}
+                genderTheme={genderTheme}
+                onUpdateGender={handleSwitchGender}
+                onReopenSetup={() => setShowSetupScreen(true)}
+                onUpdatePreferences={updatePreferences}
+                onExportData={exportData}
+                onImportData={importData}
+                onResetDefaults={resetToDefaults}
+                onUpsertCategory={upsertCategory}
+                onDeleteCategory={deleteCategory}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      <FocusTimerSheet
+        routine={timerRoutine}
+        completedStepIds={
+          timerRoutine ? currentLog.completedStepIds[timerRoutine.id] ?? [] : []
+        }
+        gender={state.user.gender}
+        onToggleStep={(routineId, stepId) =>
+          toggleStepCompletion(selectedDateKey, routineId, stepId)
+        }
+        onCompleteRoutine={(routineId) => markRoutineDone(selectedDateKey, routineId)}
+        onClose={() => setTimerRoutine(null)}
+      />
+
+      <RoutineEditorSheet
+        isOpen={editorOpen}
+        editingRoutine={editingRoutine}
+        gender={state.user.gender}
+        onSave={upsertRoutine}
+        onDelete={deleteRoutine}
+        onClose={() => setEditorOpen(false)}
+      />
+
+      <LeftSideDock
+        activeTab={activeTab}
+        activeSpiritualSection={spiritualSubSection}
+        onSelectTab={handleSelectTab}
+        onSelectSpiritualSection={handleSelectSpiritualSection}
+        genderTheme={genderTheme}
+      />
+
+      {quranAudio.playingSurahNumber !== null && activeTab !== 'quran' && (
+        <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-sm">
+          {(() => {
+            const playingSurah =
+              ALL_114_SURAHS.find((s) => s.number === quranAudio.playingSurahNumber) ??
+              ALL_114_SURAHS[0];
+            return (
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 dark:bg-[#171B20]/90 backdrop-blur-xl border border-white/60 dark:border-white/15 px-3 py-2 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSurah(playingSurah)}
+                  className="min-w-0 flex-1 text-right"
+                >
+                  <p className="font-display text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
+                    سورة {playingSurah.name}
+                  </p>
+                  <p className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
+                    {quranAudio.reciter.name}
+                  </p>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => quranAudio.togglePlayPause(playingSurah.number)}
+                    aria-label={quranAudio.isPlaying ? 'إيقاف التلاوة' : 'تشغيل التلاوة'}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-white"
+                    style={{ backgroundColor: genderTheme.primaryColor }}
+                  >
+                    {quranAudio.isPlaying ? (
+                      <Pause className="h-3.5 w-3.5" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={quranAudio.stopAudio}
+                    aria-label="إغلاق المشغل"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-[#5B6472] dark:text-[#9BA4B2] hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      <DraggableTasbeehWidget />
+      <OfflineIndicator />
+
+      <FloatingBottomBar
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        genderTheme={genderTheme}
+      />
+
+      <DeveloperContactModal
+        isOpen={showDeveloperContact}
+        onClose={() => setShowDeveloperContact(false)}
+      />
+    </div>
+  );
+}
