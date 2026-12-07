@@ -1,0 +1,19 @@
+import LampLogin from './LampLogin';
+
+export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  if (!isAuthenticated) {
+    return (
+      <LampLogin
+        onLoginSuccess={(user) => {
+          console.log('مرحباً بك:', user);
+          setIsAuthenticated(true);
+        }}
+        supportPhone="+967775888222"
+      />
+    );
+  }
+
+  return <div>محتوى تطبيقك الرئيسي بعد تسجيل الدخول</div>;
+}

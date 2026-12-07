@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0D9488" />
+    <title>يومي — نظامك وروتينك اليومي المتكامل</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        var bridge = window.AndroidBridge;
+        if (!bridge) return;
+
+        // 1. Sync localStorage writes to native Android SharedPreferences & ReminderScheduler
+        try {
+          var origSetItem = Storage.prototype.setItem;
+          var origRemoveItem = Storage.prototype.removeItem;
+          var origClear = Storage.prototype.clear;
+
+          Storage.prototype.setItem = function (key, value) {
+            origSetItem.call(this, key, value);
+            if (this === window.localStorage) {
+              try {
+                bridge.onLocalStorageChanged(String(key), String(value));
+              } catch (e) {}
+            }
+          };
+
+          Storage.prototype.removeItem = function (key) {
+            origRemoveItem.call(this, key);
+            if (this === window.localStorage) {
+              try {
+                bridge.onLocalStorageRemoved(String(key));
+              } catch (e) {}
+            }
+          };
+
+          Storage.prototype.clear = function () {
+            origClear.call(this);
+            if (this === window.localStorage) {
+              try {
+                bridge.onLocalStorageCleared();
+              } catch (e) {}
+            }
+          };
+
+          // Initial sync on startup so native scheduler matches web state
+          window.addEventListener('DOMContentLoaded', function () {
+            try {
+              var keys = [
+                'routineher_adhkar_reminders_v1',
+                'routineher_local_db_v2',
+                'smart_salary_active_session_user'
+              ];
+              for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                var v = window.localStorage.getItem(k);
+                if (v !== null) {
+                  bridge.onLocalStorageChanged(k, v);
+                }
+              }
+            } catch (e) {}
+          });
+        } catch (e) {}
+
+        // 2. Polyfill Web Notification API over native Android NotificationManager
+        try {
+          var permissionCallbackQueue = [];
+
+          window.__onAndroidNotificationPermissionResult = function (granted) {
+            var state = granted ? 'granted' : 'denied';
+            if (window.Notification) {
+              window.Notification.permission = state;
+            }
+            while (permissionCallbackQueue.length > 0) {
+              var resolve = permissionCallbackQueue.shift();
+              try {
+                resolve(state);
+              } catch (e) {}
+            }
+          };
+
+          function AndroidNotification(title, options) {
+            options = options || {};
+            this.title = title;
+            this.body = options.body || '';
+            this.tag = options.tag || '';
+            try {
+              bridge.showNotification(
+                String(title || 'يومي'),
+                String(options.body || ''),
+                String(options.tag || '')
+              );
+            } catch (e) {}
+          }
+
+          Object.defineProperty(AndroidNotification, 'permission', {
+            get: function () {
+              try {
+                return bridge.hasNotificationPermission() ? 'granted' : 'default';
+              } catch (e) {
+                return 'default';
+              }
+            },
+            set: function () {},
+            configurable: true
+          });
+
+          AndroidNotification.requestPermission = function (cb) {
+            return new Promise(function (resolve) {
+              try {
+                if (bridge.hasNotificationPermission()) {
+                  if (typeof cb === 'function') cb('granted');
+                  resolve('granted');
+                  return;
+                }
+                permissionCallbackQueue.push(function (res) {
+                  if (typeof cb === 'function') cb(res);
+                  resolve(res);
+                });
+                bridge.requestNotificationPermission();
+              } catch (e) {
+                if (typeof cb === 'function') cb('denied');
+                resolve('denied');
+              }
+            });
+          };
+
+          window.Notification = AndroidNotification;
+        } catch (e) {}
+
+        // 3. Intercept blob: JSON backup downloads so exportData() works in Android WebView
+        try {
+          var blobTextCache = new Map();
+          var origCreateObjectURL = URL.createObjectURL.bind(URL);
+          URL.createObjectURL = function (obj) {
+            var url = origCreateObjectURL(obj);
+            try {
+              if (obj instanceof Blob && (!obj.type || obj.type.indexOf('json') !== -1 || obj.type.indexOf('text') !== -1)) {
+                obj.text().then(function (txt) {
+                  blobTextCache.set(url, txt);
+                }).catch(function () {});
+              }
+            } catch (e) {}
+            return url;
+          };
+
+          var origAnchorClick = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = function () {
+            try {
+              if (this.href && this.href.indexOf('blob:') === 0 && this.download) {
+                var filename = this.download;
+                var cached = blobTextCache.get(this.href);
+                if (cached !== undefined) {
+                  bridge.exportBackupJson(String(filename), String(cached));
+                  return;
+                }
+                fetch(this.href)
+                  .then(function (r) { return r.text(); })
+                  .then(function (txt) {
+                    bridge.exportBackupJson(String(filename), String(txt));
+                  })
+                  .catch(function () {});
+                return;
+              }
+            } catch (e) {}
+            return origAnchorClick.apply(this, arguments);
+          };
+        } catch (e) {}
+
+        // 4. Native haptic vibration fallback when WebView ignores navigator.vibrate
+        try {
+          var origVibrate = navigator.vibrate ? navigator.vibrate.bind(navigator) : null;
+          navigator.vibrate = function (pattern) {
+            var ms = Array.isArray(pattern) ? Number(pattern[0] || 20) : Number(pattern || 20);
+            try {
+              bridge.vibrate(Math.max(10, Math.min(300, ms)));
+            } catch (e) {}
+            if (origVibrate) {
+              try {
+                return origVibrate(pattern);
+              } catch (e) {}
+            }
+            return true;
+          };
+        } catch (e) {}
+
+        // 5. Native navigation hook for Android hardware back button
+        window.__androidHandleBack = function () {
+          try {
+            var backBtn = document.querySelector('button[aria-label*="رجوع"], button[aria-label*="عودة"]');
+            if (backBtn) {
+              backBtn.click();
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        };
+
+        // 6. Real-time remote Firestore sync receiver (Android -> WebView)
+        var pendingReloadSnapshot = null;
+        function applyAndRefreshSnapshot(mergedJson) {
+          try {
+            var current = window.localStorage.getItem('routineher_local_db_v2');
+            if (current === mergedJson) return;
+            origSetItem.call(window.localStorage, 'routineher_local_db_v2', mergedJson);
+            var activeTag = document.activeElement && document.activeElement.tagName;
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+              pendingReloadSnapshot = mergedJson;
+              return;
+            }
+            window.location.reload();
+          } catch (e) {}
+        }
+
+        window.__applyRemoteDbSnapshot = function (mergedJson) {
+          applyAndRefreshSnapshot(mergedJson);
+        };
+
+        document.addEventListener('focusout', function () {
+          if (pendingReloadSnapshot) {
+            var snap = pendingReloadSnapshot;
+            pendingReloadSnapshot = null;
+            window.setTimeout(function () {
+              applyAndRefreshSnapshot(snap);
+            }, 150);
+          }
+        });
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-CCbZz89u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-B328SZxG.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">يومي</string>
+    <string name="channel_adhkar_name">أذكار الصباح والمساء</string>
+    <string name="channel_adhkar_desc">تنبيهات يومية لأذكار الصباح والمساء من حصن المسلم</string>
+    <string name="channel_routine_name">تذكيرات الروتين اليومي</string>
+    <string name="channel_routine_desc">تنبيهات المواعيد والروتين اليومي وشرب الماء</string>
+    <string name="channel_general_name">إشعارات عامة</string>
+    <string name="channel_general_desc">التنبيهات الفورية والمعاينات داخل التطبيق</string>
+</resources>
