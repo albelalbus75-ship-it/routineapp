@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Check,
+  Clock,
+  Droplets,
+  Dumbbell,
   Flame,
   Lock,
   Sparkles,
@@ -10,8 +13,22 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { toDateKey } from '../data/defaults';
-import { DailyLog, Gender, RoutineItem } from '../types/routine';
+import {
+  addDays,
+  calculateRoutineStreak,
+  DAY_LABELS_SHORT,
+  getCategoryLabel,
+  resolveCategoryMeta,
+  toDateKey,
+} from '../data/defaults';
+import {
+  CategoryConfig,
+  DailyLog,
+  FocusSessionLog,
+  Gender,
+  RoutineItem,
+  WorkoutLog,
+} from '../types/routine';
 import {
   computeAdhkarStats,
   loadChallengeSettings,
@@ -22,6 +39,10 @@ interface StatsHubViewProps {
   gender?: Gender;
   logs?: Record<string, DailyLog>;
   routines?: RoutineItem[];
+  workoutLogs?: WorkoutLog[];
+  focusSessions?: FocusSessionLog[];
+  dailyWaterGoal?: number;
+  categories?: Record<string, CategoryConfig>;
   onOpenAdhkar?: () => void;
 }
 
@@ -31,12 +52,16 @@ export function StatsHubView({
   gender = 'male',
   logs = {},
   routines = [],
+  workoutLogs = [],
+  focusSessions = [],
+  dailyWaterGoal = 8,
+  categories,
   onOpenAdhkar,
 }: StatsHubViewProps) {
   const [challengeSettings, setChallengeSettings] = useState(() => loadChallengeSettings());
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // Keep stats synced live when user taps floating Tasbeeh widget on this screen
+  // تحديث إحصائيات التسبيح تلقائياً عند استخدام العداد العائم
   useEffect(() => {
     const id = window.setInterval(() => {
       setRefreshTick((t) => t + 1);
@@ -55,25 +80,33 @@ export function StatsHubView({
     saveChallengeSettings(next);
   };
 
-  // Compute live routine & water metrics when logs/routines are provided
-  const routineMetrics = useMemo(() => {
+  // حساب الإحصائيات الأسبوعية الحقيقية للروتين والماء والتمارين والتركيز خلال آخر 7 أيام
+  const weeklyStats = useMemo(() => {
     const today = new Date();
     const enabledRoutines = routines.filter((r) => r.enabled);
-    const weekPoints: number[] = [];
     const weekLabels: string[] = [];
-    const dayLetters = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+    const routinePoints: number[] = [];
+    const waterSeries: { label: string; glasses: number; goal: number; pct: number }[] = [];
+    const workoutSeries: { label: string; count: number; calories: number }[] = [];
+
     let waterSum = 0;
-    let waterDays = 0;
     let totalDone = 0;
     let totalScheduled = 0;
+    let totalWorkouts = 0;
+    let totalCalories = 0;
+    let totalFocusMinutes = 0;
+
+    const sevenDayKeys = new Set<string>();
 
     for (let i = -6; i <= 0; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() + i);
+      const d = addDays(today, i);
       const key = toDateKey(d);
+      sevenDayKeys.add(key);
       const dow = d.getDay();
-      weekLabels.push(dayLetters[dow]);
+      const label = DAY_LABELS_SHORT[dow];
+      weekLabels.push(label);
 
+      // 1. الروتين
       const scheduled = enabledRoutines.filter((r) => r.daysOfWeek.includes(dow));
       const log = logs[key];
       const doneCount = log
@@ -81,54 +114,113 @@ export function StatsHubView({
         : 0;
 
       if (scheduled.length > 0) {
-        weekPoints.push(doneCount / scheduled.length);
+        routinePoints.push(doneCount / scheduled.length);
         totalDone += doneCount;
         totalScheduled += scheduled.length;
       } else {
-        weekPoints.push(0);
+        routinePoints.push(0);
       }
 
-      if (log && log.waterGlasses > 0) {
-        waterSum += log.waterGlasses;
-        waterDays += 1;
+      // 2. الماء
+      const glasses = log?.waterGlasses ?? 0;
+      const goal = log?.waterGoal ?? dailyWaterGoal;
+      waterSum += glasses;
+      waterSeries.push({
+        label,
+        glasses,
+        goal,
+        pct: Math.min(100, Math.round((glasses / Math.max(1, goal)) * 100)),
+      });
+
+      // 3. التمارين
+      const dayWorkouts = workoutLogs.filter((w) => w.date === key);
+      const dayCalories = dayWorkouts.reduce((acc, w) => acc + (w.calories || 0), 0);
+      totalWorkouts += dayWorkouts.length;
+      totalCalories += dayCalories;
+      workoutSeries.push({
+        label,
+        count: dayWorkouts.length,
+        calories: dayCalories,
+      });
+    }
+
+    // 4. دقائق التركيز (بومودورو) خلال آخر 7 أيام
+    for (const session of focusSessions) {
+      if (sevenDayKeys.has(session.date) && session.mode === 'focus') {
+        totalFocusMinutes += session.durationMinutes;
       }
     }
 
     const commitmentPct =
-      totalScheduled > 0 ? Math.round((totalDone / totalScheduled) * 100) : 85;
-    const avgWater = waterDays > 0 ? (waterSum / waterDays).toFixed(1) : '6.2';
+      totalScheduled > 0 ? Math.round((totalDone / totalScheduled) * 100) : 0;
+    const avgWater = (waterSum / 7).toFixed(1);
+    const routineStreak = calculateRoutineStreak(logs, routines);
 
     return {
-      weeklyProgress:
-        totalScheduled > 0 ? weekPoints : [0.6, 0.8, 0.4, 1.0, 0.7, 0.9, 0.5],
-      weekLabels:
-        totalScheduled > 0 ? weekLabels : ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'],
+      weeklyProgress: routinePoints,
+      weekLabels,
+      waterSeries,
+      workoutSeries,
       commitmentPct,
       avgWater,
+      waterSum,
+      totalDone,
+      totalScheduled,
+      totalWorkouts,
+      totalCalories,
+      totalFocusMinutes,
+      routineStreak,
     };
-  }, [logs, routines]);
+  }, [logs, routines, workoutLogs, focusSessions, dailyWaterGoal]);
 
-  const categoryBreakdown = [
-    {
-      name: 'ديني وأذكار',
-      value: Math.min(1, Math.max(0.15, adhkarStats.todayTotal / Math.max(1, adhkarStats.dailyTarget))),
-      color: '#9F7AEA',
-    },
-    {
-      name: gender === 'male' ? 'العناية الشخصية' : 'العناية بالبشرة',
-      value: 0.7,
-      color: gender === 'male' ? '#26A69A' : '#F06292',
-    },
-    { name: 'الرياضة والحركة', value: 0.55, color: '#42A5F5' },
-    { name: 'التغذية والماء', value: 0.9, color: '#66BB6A' },
-    { name: 'العمل والتركيز', value: 0.75, color: '#FB8C00' },
-  ];
+  // تفصيل الالتزام الحقيقي حسب التصنيف خلال آخر 7 أيام
+  const categoryBreakdown = useMemo(() => {
+    const today = new Date();
+    const enabledRoutines = routines.filter((r) => r.enabled);
+    const catKeys = Array.from(
+      new Set([
+        ...enabledRoutines.map((r) => r.category),
+        ...(categories ? Object.keys(categories) : []),
+      ])
+    );
+
+    return catKeys
+      .map((catKey) => {
+        const catRoutines = enabledRoutines.filter((r) => r.category === catKey);
+        let scheduled = 0;
+        let done = 0;
+        for (let i = -6; i <= 0; i++) {
+          const d = addDays(today, i);
+          const dow = d.getDay();
+          const dayLog = logs[toDateKey(d)];
+          for (const r of catRoutines) {
+            if (r.daysOfWeek.includes(dow)) {
+              scheduled += 1;
+              if (dayLog?.completedRoutineIds.includes(r.id)) {
+                done += 1;
+              }
+            }
+          }
+        }
+        const meta = resolveCategoryMeta(catKey, categories);
+        return {
+          key: catKey,
+          name: getCategoryLabel(catKey, gender, categories),
+          value: scheduled > 0 ? done / scheduled : 0,
+          done,
+          scheduled,
+          color: meta.colorHex,
+        };
+      })
+      .filter((item) => item.scheduled > 0);
+  }, [routines, logs, gender, categories]);
 
   const sevenDayChallenge = adhkarStats.challenges.find((c) => c.id === 'streak_7');
   const todayTargetPct = Math.min(
     100,
     Math.round((adhkarStats.todayTotal / Math.max(1, adhkarStats.dailyTarget)) * 100)
   );
+  const maxWorkoutCount = Math.max(1, ...weeklyStats.workoutSeries.map((d) => d.count));
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-16">
@@ -141,28 +233,30 @@ export function StatsHubView({
         </p>
       </div>
 
-      {/* Streak & Score Cards */}
+      {/* بطاقات المؤشرات الأسبوعية الحقيقية */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="rounded-3xl bg-[#EF5350]/10 border border-[#EF5350]/20 p-5 space-y-2">
           <Flame className="h-6 w-6 text-[#EF5350]" />
           <p className="font-mono text-2xl font-bold text-[#EF5350] tabular-nums">
-            {adhkarStats.currentStreak}
+            {weeklyStats.routineStreak}
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">سلسلة أيام الذكر</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">سلسلة أيام الروتين</p>
         </div>
 
         <div className="rounded-3xl bg-[#66BB6A]/10 border border-[#66BB6A]/20 p-5 space-y-2">
           <TrendingUp className="h-6 w-6 text-[#66BB6A]" />
           <p className="font-mono text-2xl font-bold text-[#66BB6A] tabular-nums">
-            {routineMetrics.commitmentPct}%
+            {weeklyStats.commitmentPct}%
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">معدل الالتزام</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+            التزام الأسبوع ({weeklyStats.totalDone}/{weeklyStats.totalScheduled})
+          </p>
         </div>
 
         <div className="rounded-3xl bg-[#03A9F4]/10 border border-[#03A9F4]/20 p-5 space-y-2">
           <Zap className="h-6 w-6 text-[#03A9F4]" />
           <p className="font-mono text-2xl font-bold text-[#03A9F4] tabular-nums">
-            {routineMetrics.avgWater}
+            {weeklyStats.avgWater}
           </p>
           <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">متوسط الماء/يوم</p>
         </div>
@@ -172,7 +266,7 @@ export function StatsHubView({
           <p className="font-mono text-2xl font-bold text-[#9F7AEA] tabular-nums">
             {adhkarStats.unlockedCount} / {adhkarStats.challenges.length}
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">أوسمة التحديات</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">أوسمة الذكر ({adhkarStats.currentStreak}ي)</p>
         </div>
       </div>
 
@@ -405,13 +499,18 @@ export function StatsHubView({
         </div>
       </section>
 
-      {/* Weekly Progress Bar Chart */}
+      {/* التقدم الأسبوعي للروتين */}
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
-        <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-          التقدم الأسبوعي للروتين
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+            التقدم الأسبوعي للروتين والمهام
+          </h2>
+          <span className="font-mono text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
+            {weeklyStats.totalDone} / {weeklyStats.totalScheduled} مهمة
+          </span>
+        </div>
         <div className="grid grid-cols-7 gap-2 pt-4 items-end h-40">
-          {routineMetrics.weeklyProgress.map((val, idx) => (
+          {weeklyStats.weeklyProgress.map((val, idx) => (
             <div key={idx} className="flex flex-col items-center justify-end h-full gap-2">
               <span className="font-mono text-xs font-medium tabular-nums text-[#5B6472] dark:text-[#9BA4B2]">
                 {Math.round(val * 100)}%
@@ -419,42 +518,129 @@ export function StatsHubView({
               <div className="w-full max-w-[32px] bg-[#EEF0F3] dark:bg-[#232931] rounded-t-xl overflow-hidden h-28 flex items-end">
                 <div
                   className="w-full bg-[#6B46C1] rounded-t-xl transition-all duration-300"
-                  style={{ height: `${Math.max(12, val * 100)}%` }}
+                  style={{ height: `${val > 0 ? Math.max(12, val * 100) : 4}%` }}
                 />
               </div>
               <span className="text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2]">
-                {routineMetrics.weekLabels[idx]}
+                {weeklyStats.weekLabels[idx]}
               </span>
             </div>
           ))}
         </div>
       </div>
 
+      {/* إحصائيات الماء والتمارين الأسبوعية */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* رسم أسبوعي للماء */}
+        <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Droplets className="h-5 w-5 text-[#2F79B8] dark:text-[#8BC2F0]" />
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                أكواب الماء خلال الأسبوع
+              </h2>
+            </div>
+            <span className="font-mono text-xs font-semibold text-[#2F79B8] dark:text-[#8BC2F0] tabular-nums">
+              {weeklyStats.waterSum} كوب
+            </span>
+          </div>
+          <div className="grid grid-cols-7 gap-2 pt-2 items-end h-36">
+            {weeklyStats.waterSeries.map((item, idx) => (
+              <div key={idx} className="flex flex-col items-center justify-end h-full gap-1.5">
+                <span className="font-mono text-[11px] font-medium tabular-nums text-[#5B6472] dark:text-[#9BA4B2]">
+                  {item.glasses}
+                </span>
+                <div className="w-full max-w-[26px] bg-[#EEF0F3] dark:bg-[#232931] rounded-t-lg overflow-hidden h-24 flex items-end">
+                  <div
+                    className="w-full bg-[#2F79B8] dark:bg-[#60A5FA] rounded-t-lg transition-all duration-300"
+                    style={{ height: `${item.glasses > 0 ? Math.max(10, item.pct) : 4}%` }}
+                  />
+                </div>
+                <span className="text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2]">
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* رسم أسبوعي للتمارين والتركيز */}
+        <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Dumbbell className="h-5 w-5 text-[#3B8A5E] dark:text-[#8AD4AA]" />
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                التمارين والسعرات الأسبوعية
+              </h2>
+            </div>
+            <span className="font-mono text-xs font-semibold text-[#3B8A5E] dark:text-[#8AD4AA] tabular-nums">
+              {weeklyStats.totalWorkouts} تمرين · {weeklyStats.totalCalories} سعرة
+            </span>
+          </div>
+          <div className="grid grid-cols-7 gap-2 pt-2 items-end h-36">
+            {weeklyStats.workoutSeries.map((item, idx) => {
+              const barPct = Math.round((item.count / maxWorkoutCount) * 100);
+              return (
+                <div key={idx} className="flex flex-col items-center justify-end h-full gap-1.5">
+                  <span className="font-mono text-[11px] font-medium tabular-nums text-[#5B6472] dark:text-[#9BA4B2]">
+                    {item.count}
+                  </span>
+                  <div className="w-full max-w-[26px] bg-[#EEF0F3] dark:bg-[#232931] rounded-t-lg overflow-hidden h-24 flex items-end">
+                    <div
+                      className="w-full bg-[#3B8A5E] dark:bg-[#52B788] rounded-t-lg transition-all duration-300"
+                      style={{ height: `${item.count > 0 ? Math.max(14, barPct) : 4}%` }}
+                    />
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2]">
+                    {item.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="pt-2 border-t border-[#EEF0F3] dark:border-[#242A33] flex items-center justify-between text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-[#C26D1F] dark:text-[#F0B478]" />
+              <span>دقائق التركيز (بومودورو) هذا الأسبوع:</span>
+            </span>
+            <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+              {weeklyStats.totalFocusMinutes} دقيقة
+            </strong>
+          </div>
+        </div>
+      </div>
+
       {/* Category Breakdown */}
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
         <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-          حسب الفئة
+          الالتزام الأسبوعي حسب الفئة
         </h2>
-        <div className="space-y-4">
-          {categoryBreakdown.map((item) => (
-            <div key={item.name} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#181D24] dark:text-[#E8EDF4]">
-                  {item.name}
-                </span>
-                <span className="font-mono text-[#5B6472] dark:text-[#9BA4B2] tabular-nums" dir="ltr">
-                  {Math.round(item.value * 100)}%
-                </span>
+        {categoryBreakdown.length === 0 ? (
+          <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
+            فعّل مهامك اليومية لعرض نسب الالتزام لكل فئة.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {categoryBreakdown.map((item) => (
+              <div key={item.key} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[#181D24] dark:text-[#E8EDF4]">
+                    {item.name}
+                  </span>
+                  <span className="font-mono text-[#5B6472] dark:text-[#9BA4B2] tabular-nums" dir="ltr">
+                    {item.done}/{item.scheduled} ({Math.round(item.value * 100)}%)
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF0F3] dark:bg-[#232931]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${Math.round(item.value * 100)}%`, backgroundColor: item.color }}
+                  />
+                </div>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF0F3] dark:bg-[#232931]">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{ width: `${item.value * 100}%`, backgroundColor: item.color }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   CycleSettings,
   DailyLog,
   FitnessExercise,
+  FocusSessionLog,
   Gender,
   MoodOption,
   RoutineItem,
@@ -69,10 +70,14 @@ function loadState(): RoutineStoreState {
         ...fallback.preferences,
         ...(parsed.preferences ?? {}),
       },
-      categories: parsed.categories ?? fallback.categories,
+      categories: {
+        ...fallback.categories,
+        ...(parsed.categories ?? {}),
+      },
       selfCareActivities: sanitizedSelfCare,
       journalEntries: parsed.journalEntries ?? fallback.journalEntries,
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
+      focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : [],
     };
   } catch {
     return buildInitialState();
@@ -108,17 +113,24 @@ export function useRoutineStore() {
 
   const getLogForDate = useCallback(
     (dateKey: string): DailyLog => {
-      return (
-        state.logs[dateKey] ?? {
-          dateKey,
-          completedRoutineIds: [],
-          completedTimestamps: {},
-          completedStepIds: {},
-          waterGlasses: 0,
-          waterGoal: state.preferences.dailyWaterGoal,
-          reflection: '',
-        }
-      );
+      const existing = state.logs[dateKey];
+      if (existing) {
+        return {
+          ...existing,
+          waterGoal: state.preferences.dailyWaterGoal || existing.waterGoal || 8,
+        };
+      }
+      return {
+        dateKey,
+        completedRoutineIds: [],
+        skippedRoutineIds: [],
+        postponedRoutineIds: [],
+        completedTimestamps: {},
+        completedStepIds: {},
+        waterGlasses: 0,
+        waterGoal: state.preferences.dailyWaterGoal,
+        reflection: '',
+      };
     },
     [state.logs, state.preferences.dailyWaterGoal]
   );
@@ -128,6 +140,8 @@ export function useRoutineStore() {
       const existing = prev.logs[dateKey] ?? {
         dateKey,
         completedRoutineIds: [],
+        skippedRoutineIds: [],
+        postponedRoutineIds: [],
         completedTimestamps: {},
         completedStepIds: {},
         waterGlasses: 0,
@@ -176,6 +190,8 @@ export function useRoutineStore() {
         const existing = prev.logs[dateKey] ?? {
           dateKey,
           completedRoutineIds: [],
+          skippedRoutineIds: [],
+          postponedRoutineIds: [],
           completedTimestamps: {},
           completedStepIds: {},
           waterGlasses: 0,
@@ -227,6 +243,8 @@ export function useRoutineStore() {
       const existing = prev.logs[dateKey] ?? {
         dateKey,
         completedRoutineIds: [],
+        skippedRoutineIds: [],
+        postponedRoutineIds: [],
         completedTimestamps: {},
         completedStepIds: {},
         waterGlasses: 0,
@@ -261,6 +279,8 @@ export function useRoutineStore() {
       const existing = prev.logs[dateKey] ?? {
         dateKey,
         completedRoutineIds: [],
+        skippedRoutineIds: [],
+        postponedRoutineIds: [],
         completedTimestamps: {},
         completedStepIds: {},
         waterGlasses: 0,
@@ -290,6 +310,8 @@ export function useRoutineStore() {
         const existing = prev.logs[dateKey] ?? {
           dateKey,
           completedRoutineIds: [],
+          skippedRoutineIds: [],
+          postponedRoutineIds: [],
           completedTimestamps: {},
           completedStepIds: {},
           waterGlasses: 0,
@@ -410,13 +432,31 @@ export function useRoutineStore() {
   }, []);
 
   const updatePreferences = useCallback((patch: Partial<UserPreferences>) => {
-    setState((prev) => ({
-      ...prev,
-      preferences: {
+    setState((prev) => {
+      const nextPrefs = {
         ...prev.preferences,
         ...patch,
-      },
-    }));
+      };
+      // تحديث هدف الماء لليوم الحالي عند تغييره من الإعدادات
+      const todayKey = toDateKey(new Date());
+      const todayLog = prev.logs[todayKey];
+      const nextLogs =
+        patch.dailyWaterGoal && todayLog
+          ? {
+              ...prev.logs,
+              [todayKey]: {
+                ...todayLog,
+                waterGoal: patch.dailyWaterGoal,
+              },
+            }
+          : prev.logs;
+
+      return {
+        ...prev,
+        preferences: nextPrefs,
+        logs: nextLogs,
+      };
+    });
   }, []);
 
   const resetToDefaults = useCallback(() => {
@@ -623,6 +663,34 @@ export function useRoutineStore() {
     }));
   }, []);
 
+  /** حفظ جلسة تركيز (بومودورو) مكتملة في LocalStorage */
+  const logFocusSession = useCallback(
+    (payload: Omit<FocusSessionLog, 'id' | 'date' | 'completedAt'>) => {
+      setState((prev) => {
+        const todayKey = toDateKey(new Date());
+        const entry: FocusSessionLog = {
+          ...payload,
+          id: `fs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          date: todayKey,
+          completedAt: Date.now(),
+        };
+        return {
+          ...prev,
+          focusSessions: [entry, ...(prev.focusSessions ?? [])],
+        };
+      });
+    },
+    []
+  );
+
+  /** حذف جلسة تركيز من السجل */
+  const deleteFocusSession = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      focusSessions: (prev.focusSessions ?? []).filter((s) => s.id !== id),
+    }));
+  }, []);
+
   return {
     state,
     getLogForDate,
@@ -651,5 +719,7 @@ export function useRoutineStore() {
     updateGender,
     logWorkout,
     deleteWorkoutLog,
+    logFocusSession,
+    deleteFocusSession,
   };
 }

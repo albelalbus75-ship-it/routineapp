@@ -1,4 +1,5 @@
 import {
+  CategoryConfig,
   CyclePhase,
   DailyLog,
   Gender,
@@ -111,14 +112,35 @@ export function getMoodLabel(mood: MoodOption, gender?: Gender): string {
   return MOOD_LABELS_BY_GENDER[g][mood] ?? mood;
 }
 
-export function getCategoryLabel(category: RoutineCategory, gender?: Gender): string {
+/** إرجاع بيانات التصنيف بأمان سواء كان أساسياً أو مخصصاً */
+export function resolveCategoryMeta(
+  category: RoutineCategory,
+  categories?: Record<string, CategoryConfig>
+): CategoryConfig {
+  if (categories && categories[category]) {
+    return categories[category];
+  }
+  if (CATEGORY_META[category]) {
+    return CATEGORY_META[category];
+  }
+  return CATEGORY_META.SELF_CARE;
+}
+
+export function getCategoryLabel(
+  category: RoutineCategory,
+  gender?: Gender,
+  categories?: Record<string, CategoryConfig>
+): string {
+  if (categories && categories[category] && !CATEGORY_META[category]) {
+    return categories[category].label;
+  }
   if (gender === 'female') {
     if (category === 'SKINCARE') return 'العناية بالبشرة';
     if (category === 'SELF_CARE') return 'العناية الذاتية';
   }
   if (category === 'SKINCARE') return 'العناية الشخصية';
   if (category === 'SELF_CARE') return 'التطوير الذاتي';
-  return CATEGORY_META[category]?.label ?? category;
+  return resolveCategoryMeta(category, categories).label;
 }
 
 export function getUserGoalLabel(goal: UserGoal, gender?: Gender): string {
@@ -648,8 +670,17 @@ export function buildInitialState(initialGender: Gender = 'male'): RoutineStoreS
     },
     preferences: {
       theme: 'light',
+      language: 'ar',
       dailyWaterGoal: 8,
       notificationsEnabled: false,
+      dndFrom: '22:00',
+      dndTo: '04:00',
+      waterReminderEnabled: true,
+      waterReminderIntervalHours: 2,
+      routineReminderEnabled: true,
+      routineReminderTime: '08:00',
+      workoutReminderEnabled: false,
+      workoutReminderTime: '17:00',
       tasbeehSoundEnabled: true,
       tasbeehHapticEnabled: true,
     },
@@ -657,5 +688,73 @@ export function buildInitialState(initialGender: Gender = 'male'): RoutineStoreS
     selfCareActivities,
     journalEntries,
     workoutLogs: [],
+    focusSessions: [],
   };
+}
+
+/** حساب سلسلة الأيام المتتالية لإنجاز الروتين من السجلات المحفوظة */
+export function calculateRoutineStreak(
+  logs: Record<string, DailyLog>,
+  routines: RoutineItem[]
+): number {
+  const enabledRoutines = routines.filter((r) => r.enabled);
+  if (enabledRoutines.length === 0) return 0;
+
+  let streak = 0;
+  const today = new Date();
+
+  for (let offset = 0; offset < 365; offset++) {
+    const d = addDays(today, -offset);
+    const key = toDateKey(d);
+    const log = logs[key];
+    const dow = d.getDay();
+    const scheduled = enabledRoutines.filter((r) => r.daysOfWeek.includes(dow));
+    const completedCount = log
+      ? scheduled.filter((r) => log.completedRoutineIds.includes(r.id)).length
+      : 0;
+
+    // اليوم الحالي لا يكسر السلسلة إذا لم ينتهِ بعد ولم تُنجز نصف المهام بعد
+    if (offset === 0 && completedCount === 0) {
+      continue;
+    }
+
+    if (scheduled.length > 0 && completedCount > 0) {
+      streak += 1;
+    } else if (offset > 0) {
+      break;
+    }
+  }
+
+  return streak;
+}
+
+/** حساب سلسلة أيام الامتنان والتدوين المتواصلة */
+export function calculateGratitudeStreak(
+  journalEntries: Record<string, JournalEntryItem>,
+  logs: Record<string, DailyLog>
+): number {
+  let streak = 0;
+  const today = new Date();
+
+  for (let offset = 0; offset < 365; offset++) {
+    const d = addDays(today, -offset);
+    const key = toDateKey(d);
+    const j = journalEntries[key];
+    const l = logs[key];
+    const hasEntry = Boolean(
+      (j && (j.gratitude1?.trim() || j.reflection?.trim())) ||
+        (l && l.reflection?.trim())
+    );
+
+    if (offset === 0 && !hasEntry) {
+      continue;
+    }
+    if (hasEntry) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
 }

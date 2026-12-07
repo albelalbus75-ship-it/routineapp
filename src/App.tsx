@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Pause, Play, X } from 'lucide-react';
+import { BellRing, Pause, Play, X } from 'lucide-react';
 import { AdhkarView } from './components/AdhkarView';
 import { AsmaAllahView } from './components/AsmaAllahView';
 import { FitnessView } from './components/FitnessView';
 import { FloatingBottomBar } from './components/FloatingBottomBar';
 import { FocusTimerSheet } from './components/FocusTimerSheet';
+import { FocusView } from './components/FocusView';
 import { HadithView } from './components/HadithView';
 import { HijriCalendarView } from './components/HijriCalendarView';
 import { HisnAlMuslimView } from './components/HisnAlMuslimView';
@@ -32,9 +33,14 @@ import { StatsHubView } from './components/StatsHubView';
 import { SurahReaderView } from './components/SurahReaderView';
 import { TodayView } from './components/TodayView';
 import { WaterView } from './components/WaterView';
-import { toDateKey } from './data/defaults';
+import {
+  calculateGratitudeStreak,
+  calculateRoutineStreak,
+  toDateKey,
+} from './data/defaults';
 import { getGenderTheme } from './data/genderThemes';
 import { ALL_114_SURAHS } from './data/quranData';
+import { useDailyReminders } from './hooks/useDailyReminders';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useRoutineStore } from './hooks/useRoutineStore';
 import { AppTab, Gender, RoutineItem, RoutineTemplate } from './types/routine';
@@ -77,6 +83,8 @@ export default function App() {
     updateGender,
     logWorkout,
     deleteWorkoutLog,
+    logFocusSession,
+    deleteFocusSession,
   } = useRoutineStore();
 
   const [activeTab, setActiveTab] = useState<AppTab>('today');
@@ -106,6 +114,16 @@ export default function App() {
     }
   });
   const quranAudio = useQuranAudio();
+
+  // تشغيل التذكيرات اليومية المحلية للماء والمهام والتمارين (تعمل دون إنترنت)
+  const todayRealKey = toDateKey(new Date());
+  const todayRealLog = getLogForDate(todayRealKey);
+  const dailyReminders = useDailyReminders({
+    preferences: state.preferences,
+    routines: state.routines,
+    todayLog: todayRealLog,
+    workoutLogs: state.workoutLogs ?? [],
+  });
 
   const navigateTo = useCallback(
     (next: Partial<NavSnapshot>) => {
@@ -310,6 +328,10 @@ export default function App() {
     state.routines.some((r) => r.id === id && r.enabled && r.daysOfWeek.includes(todayDow))
   ).length;
 
+  // حساب سلاسل الالتزام الحقيقية من السجلات المحفوظة
+  const routineStreakDays = calculateRoutineStreak(state.logs, state.routines);
+  const gratitudeStreakDays = calculateGratitudeStreak(state.journalEntries, state.logs);
+
   return (
     <div
       dir="rtl"
@@ -324,7 +346,7 @@ export default function App() {
         onStepBack={handleStepBack}
         onOpenNewRoutine={handleOpenNewRoutine}
         userName={state.user.name || 'المستخدم'}
-        streakDays={7}
+        streakDays={routineStreakDays}
         completedToday={completedTodayCount}
         totalToday={scheduledToday}
         isDarkTheme={state.preferences.theme === 'dark'}
@@ -357,6 +379,10 @@ export default function App() {
                 log={currentLog}
                 allLogs={state.logs}
                 cycle={state.cycle}
+                categories={state.categories}
+                workoutLogs={state.workoutLogs ?? []}
+                streakDays={routineStreakDays}
+                onNavigateTab={handleSelectTab}
                 onToggleRoutine={(routineId) =>
                   toggleRoutineCompletion(selectedDateKey, routineId)
                 }
@@ -368,10 +394,9 @@ export default function App() {
                 onStartTimer={(routine) => setTimerRoutine(routine)}
                 onEditRoutine={handleOpenEditRoutine}
                 onOpenNewRoutine={handleOpenNewRoutine}
-                onGoToAdhkar={() => {
-                  setActiveTab('adhkar');
-                  setSpiritualSubSection('hisn');
-                }}
+                onGoToAdhkar={() =>
+                  navigateTo({ tab: 'adhkar', spiritualSubSection: 'hub', selectedSurah: null })
+                }
               />
             )}
 
@@ -460,25 +485,34 @@ export default function App() {
                 gender={state.user.gender}
                 logs={state.logs}
                 routines={state.routines}
+                workoutLogs={state.workoutLogs ?? []}
+                focusSessions={state.focusSessions ?? []}
+                dailyWaterGoal={state.preferences.dailyWaterGoal}
+                categories={state.categories}
                 onOpenAdhkar={() => handleSelectTab('adhkar')}
               />
             )}
 
             {activeTab === 'focus' && (
-              <div className="py-16 text-center space-y-4">
-                <h2 className="font-display text-2xl font-bold">🍅 مؤقت التركيز (بومودورو)</h2>
-                <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-                  {state.user.gender === 'female'
-                    ? 'استخدمي مؤقت جلسات العمل المدمج في أي وقت من تفاصيل الروتين اليومي لإنجاز عميق دون تشتت.'
-                    : 'استخدم مؤقت جلسات العمل المدمج في أي وقت من تفاصيل الروتين اليومي لإنجاز عميق دون تشتت.'}
-                </p>
-              </div>
+              <FocusView
+                routines={state.routines}
+                focusSessions={state.focusSessions ?? []}
+                gender={state.user.gender}
+                onLogSession={logFocusSession}
+                onDeleteSession={deleteFocusSession}
+              />
             )}
 
             {activeTab === 'routines' && (
               <RoutinesView
                 routines={state.routines}
                 gender={state.user.gender}
+                categories={state.categories}
+                completedTodayIds={currentLog.completedRoutineIds}
+                logs={state.logs}
+                onToggleCompleteToday={(routineId) =>
+                  toggleRoutineCompletion(selectedDateKey, routineId)
+                }
                 onToggleDay={toggleRoutineDay}
                 onToggleEnabled={toggleRoutineEnabled}
                 onEditRoutine={handleOpenEditRoutine}
@@ -527,7 +561,7 @@ export default function App() {
                 journalHistory={Object.values(state.journalEntries).sort(
                   (a, b) => b.createdAt - a.createdAt
                 )}
-                gratitudeStreak={7}
+                gratitudeStreak={gratitudeStreakDays}
                 onSaveJournal={saveJournalEntry}
                 onToggleActivity={toggleSelfCareActivity}
                 onAddActivity={addSelfCareActivity}
@@ -543,8 +577,13 @@ export default function App() {
                 routines={state.routines}
                 genderTheme={genderTheme}
                 onUpdateGender={handleSwitchGender}
+                onUpdateUser={updateUserProfile}
                 onReopenSetup={() => setShowSetupScreen(true)}
                 onUpdatePreferences={updatePreferences}
+                onTestReminder={(type) => dailyReminders.triggerReminder(type, undefined, true)}
+                logsCount={Object.keys(state.logs).length}
+                workoutsCount={(state.workoutLogs ?? []).length}
+                focusSessionsCount={(state.focusSessions ?? []).length}
                 onExportData={exportData}
                 onImportData={importData}
                 onResetDefaults={resetToDefaults}
@@ -573,6 +612,7 @@ export default function App() {
         isOpen={editorOpen}
         editingRoutine={editingRoutine}
         gender={state.user.gender}
+        categories={state.categories}
         onSave={upsertRoutine}
         onDelete={deleteRoutine}
         onClose={() => setEditorOpen(false)}
@@ -637,6 +677,75 @@ export default function App() {
 
       <DraggableTasbeehWidget />
       <OfflineIndicator />
+
+      {/* شريط التنبيه اليومي العائم (الماء / المهام / التمارين) */}
+      {dailyReminders.activeAlert && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white dark:bg-[#171B20] border border-[#6B2D5C]/35 dark:border-[#DBA3CE]/35 p-4 shadow-xl flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#6B2D5C]/12 text-[#6B2D5C] dark:text-[#DBA3CE]">
+              <BellRing className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
+                {dailyReminders.activeAlert.title}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#5B6472] dark:text-[#9BA4B2]">
+                {dailyReminders.activeAlert.body}
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                {dailyReminders.activeAlert.type === 'water' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateWater(todayRealKey, 1);
+                      dailyReminders.dismissAlert();
+                    }}
+                    className="rounded-lg bg-[#2F79B8] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    +1 كوب ماء الآن
+                  </button>
+                )}
+                {dailyReminders.activeAlert.type === 'routine' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectTab('today');
+                      dailyReminders.dismissAlert();
+                    }}
+                    className="rounded-lg bg-[#6B2D5C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    عرض المهام
+                  </button>
+                )}
+                {dailyReminders.activeAlert.type === 'workout' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectTab('fitness');
+                      dailyReminders.dismissAlert();
+                    }}
+                    className="rounded-lg bg-[#3B8A5E] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    فتح التمارين
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dailyReminders.dismissAlert}
+            aria-label="إغلاق التنبيه"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#7A8494] hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <FloatingBottomBar
         activeTab={activeTab}

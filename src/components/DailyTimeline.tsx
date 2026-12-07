@@ -8,8 +8,8 @@ import {
   Play,
   Plus,
 } from 'lucide-react';
-import { CATEGORY_META, formatDurationArabic, getCategoryLabel } from '../data/defaults';
-import { Gender, RoutineItem } from '../types/routine';
+import { formatDurationArabic, getCategoryLabel, resolveCategoryMeta } from '../data/defaults';
+import { CategoryConfig, Gender, RoutineItem } from '../types/routine';
 
 interface DailyTimelineProps {
   routines: RoutineItem[];
@@ -17,6 +17,7 @@ interface DailyTimelineProps {
   completedStepIds: Record<string, string[]>;
   isViewingToday: boolean;
   gender?: Gender;
+  categories?: Record<string, CategoryConfig>;
   onToggleRoutine: (routineId: string) => void;
   onToggleStep: (routineId: string, stepId: string) => void;
   onStartTimer: (routine: RoutineItem) => void;
@@ -101,6 +102,7 @@ export function DailyTimeline({
   completedStepIds,
   isViewingToday,
   gender = 'male',
+  categories,
   onToggleRoutine,
   onToggleStep,
   onStartTimer,
@@ -256,7 +258,7 @@ export function DailyTimeline({
           const isLast = index === timelineItems.length - 1;
           const isExpanded = expandedId === item.id;
           const doneSteps = completedStepIds[item.id] ?? [];
-          const catMeta = CATEGORY_META[item.category];
+          const catMeta = resolveCategoryMeta(item.category, categories);
 
           return (
             <Fragment key={item.id}>
@@ -363,7 +365,7 @@ export function DailyTimeline({
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                           <span className={`font-medium ${catMeta.textClass}`}>
-                            {getCategoryLabel(item.category, gender)}
+                            {getCategoryLabel(item.category, gender, categories)}
                           </span>
                           {urgency.badgeText && !isCompleted && (
                             <>

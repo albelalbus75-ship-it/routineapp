@@ -3,10 +3,14 @@ import {
   Bell,
   Check,
   Copy,
+  Database,
   Download,
+  Droplets,
+  Dumbbell,
   Globe,
   Info,
   Layers,
+  ListChecks,
   Lock,
   Monitor,
   Moon,
@@ -15,11 +19,15 @@ import {
   Smartphone,
   Sun,
   Upload,
+  User,
   UserCog,
   Vibrate,
   Volume2,
+  WifiOff,
 } from 'lucide-react';
 import { GENDER_OPTIONS, GenderTheme } from '../data/genderThemes';
+import { DailyReminderType } from '../hooks/useDailyReminders';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { CategoryConfig, Gender, RoutineItem, UserPreferences, UserProfile } from '../types/routine';
 import { CategoriesManagerModal } from './CategoriesManagerModal';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -32,8 +40,13 @@ interface SettingsViewProps {
   routines: RoutineItem[];
   genderTheme: GenderTheme;
   onUpdateGender: (gender: Gender) => void;
+  onUpdateUser?: (patch: Partial<UserProfile>) => void;
   onReopenSetup: () => void;
   onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  onTestReminder?: (type: DailyReminderType) => void;
+  logsCount?: number;
+  workoutsCount?: number;
+  focusSessionsCount?: number;
   onExportData: () => void;
   onImportData: (jsonString: string) => { ok: boolean; error?: string };
   onResetDefaults: () => void;
@@ -48,25 +61,48 @@ export function SettingsView({
   routines,
   genderTheme,
   onUpdateGender,
+  onUpdateUser,
   onReopenSetup,
   onUpdatePreferences,
+  onTestReminder,
+  logsCount = 0,
+  workoutsCount = 0,
+  focusSessionsCount = 0,
   onExportData,
   onImportData,
   onResetDefaults,
   onUpsertCategory,
   onDeleteCategory,
 }: SettingsViewProps) {
+  const isOnline = useOnlineStatus();
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] = useState<string>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  });
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleToggleNotifications = async () => {
+    const nextEnabled = !preferences.notificationsEnabled;
+    onUpdatePreferences({ notificationsEnabled: nextEnabled });
+    if (nextEnabled && typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        const perm = await Notification.requestPermission();
+        setNotificationPermission(perm);
+      } catch {
+        // تجاهل في حال عدم دعم المتصفح
+      }
+    }
+  };
 
   const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -186,6 +222,112 @@ export function SettingsView({
         </div>
       </section>
 
+      {/* 0.5 الملف الشخصي السريع وهدف الماء اليومي */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-white shrink-0"
+            style={{ backgroundColor: genderTheme.primaryColor }}
+          >
+            <User className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+              الملف الشخصي وأوقات اليوم وهدف الماء
+            </h2>
+            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+              يتم الحفظ تلقائياً في جهازك (LocalStorage) دون الحاجة للاتصال بالإنترنت.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="settings-user-name"
+              className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1"
+            >
+              الاسم
+            </label>
+            <input
+              id="settings-user-name"
+              type="text"
+              value={user.name}
+              onChange={(e) => onUpdateUser?.({ name: e.target.value })}
+              className="w-full min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="settings-user-city"
+              className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1"
+            >
+              المدينة
+            </label>
+            <input
+              id="settings-user-city"
+              type="text"
+              value={user.city}
+              onChange={(e) => onUpdateUser?.({ city: e.target.value })}
+              className="w-full min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label
+              htmlFor="settings-water-goal"
+              className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1"
+            >
+              هدف الماء اليومي (أكواب)
+            </label>
+            <input
+              id="settings-water-goal"
+              type="number"
+              min={4}
+              max={20}
+              value={preferences.dailyWaterGoal}
+              onChange={(e) => {
+                const val = Math.max(4, Math.min(20, Number(e.target.value) || 8));
+                onUpdatePreferences({ dailyWaterGoal: val });
+              }}
+              className="w-full min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="settings-wake-time"
+              className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1"
+            >
+              وقت الاستيقاظ
+            </label>
+            <input
+              id="settings-wake-time"
+              type="time"
+              value={user.wakeUpTime}
+              onChange={(e) => onUpdateUser?.({ wakeUpTime: e.target.value })}
+              className="w-full min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="settings-sleep-time"
+              className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1"
+            >
+              وقت النوم
+            </label>
+            <input
+              id="settings-sleep-time"
+              type="time"
+              value={user.sleepTime}
+              onChange={(e) => onUpdateUser?.({ sleepTime: e.target.value })}
+              className="w-full min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+        </div>
+      </section>
+
       {/* 1. Language */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
         <div className="flex items-center justify-between">
@@ -198,7 +340,7 @@ export function SettingsView({
                 اللغة (Language)
               </h2>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                العربية (افتراضي) / English
+                {preferences.language === 'en' ? 'English (إنجليزي)' : 'العربية (افتراضي)'}
               </p>
             </div>
           </div>
@@ -264,23 +406,36 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 3 & 4. Notifications & DND */}
+      {/* 3 & 4. Notifications, Daily Reminders & DND */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
-            <Bell className="h-5 w-5" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                التذكيرات اليومية وساعات عدم الإزعاج
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                تذكير دوري للماء والمهام والتمارين يعمل محلياً حتى بدون إنترنت.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              الإشعارات والتنبيهات
-            </h2>
-            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              تخصيص تنبيهات الصلوات، الماء، الروتين والأذكار
-            </p>
-          </div>
+          <span className="rounded-lg bg-[#EFF2F5] dark:bg-[#1E232A] px-2.5 py-1 text-[11px] font-medium text-[#5B6472] dark:text-[#9BA4B2]">
+            إذن المتصفح:{' '}
+            {notificationPermission === 'granted'
+              ? 'مسموح'
+              : notificationPermission === 'denied'
+                ? 'مرفوض'
+                : notificationPermission === 'default'
+                  ? 'غير محدد'
+                  : 'غير متاح'}
+          </span>
         </div>
 
         <div className="space-y-4 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33]">
+          {/* المفتاح العام للتنبيهات */}
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
               تفعيل التنبيهات العامة (Master Switch)
@@ -289,10 +444,8 @@ export function SettingsView({
               type="button"
               role="switch"
               aria-checked={preferences.notificationsEnabled}
-              onClick={() =>
-                onUpdatePreferences({ notificationsEnabled: !preferences.notificationsEnabled })
-              }
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              onClick={handleToggleNotifications}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
                 preferences.notificationsEnabled ? 'bg-[#6B46C1]' : 'bg-[#CBD2DC] dark:bg-[#38414E]'
               }`}
             >
@@ -304,6 +457,179 @@ export function SettingsView({
             </button>
           </div>
 
+          {/* 1. تذكير شرب الماء */}
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Droplets className="h-4 w-4 text-[#2F79B8]" />
+                <span className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                  تذكير شرب الماء الدوري
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {onTestReminder && (
+                  <button
+                    type="button"
+                    onClick={() => onTestReminder('water')}
+                    className="px-2.5 py-1 rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] text-[11px] font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-white dark:hover:bg-[#1E232A] cursor-pointer"
+                  >
+                    تجربة
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={preferences.waterReminderEnabled !== false}
+                  onClick={() =>
+                    onUpdatePreferences({
+                      waterReminderEnabled: preferences.waterReminderEnabled === false,
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                    preferences.waterReminderEnabled !== false
+                      ? 'bg-[#2F79B8]'
+                      : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                      preferences.waterReminderEnabled !== false ? '-translate-x-1' : '-translate-x-6'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-[#5B6472] dark:text-[#9BA4B2]">التكرار كل:</span>
+              {[1, 2, 3].map((hrs) => {
+                const active = (preferences.waterReminderIntervalHours ?? 2) === hrs;
+                return (
+                  <button
+                    key={hrs}
+                    type="button"
+                    onClick={() => onUpdatePreferences({ waterReminderIntervalHours: hrs })}
+                    className={`px-3 py-1 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
+                      active
+                        ? 'bg-[#2F79B8] text-white'
+                        : 'bg-white dark:bg-[#1C2128] border border-[#DCE0E6] dark:border-[#2F3742] text-[#5B6472] dark:text-[#9BA4B2]'
+                    }`}
+                  >
+                    {hrs === 1 ? 'ساعة' : `${hrs} ساعات`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. تذكير المهام اليومية */}
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <ListChecks className="h-4 w-4 text-[#6B2D5C] dark:text-[#DBA3CE]" />
+              <div>
+                <p className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                  تذكير المهام اليومية
+                </p>
+                <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                  تنبيه صباحي وتنبيه قبل بدء كل مهمة بـ 3 دقائق
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                aria-label="وقت تذكير المهام اليومي"
+                value={preferences.routineReminderTime ?? '08:00'}
+                onChange={(e) => onUpdatePreferences({ routineReminderTime: e.target.value })}
+                className="min-h-[36px] rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#1C2128] px-2.5 py-1 font-mono text-xs tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
+              />
+              {onTestReminder && (
+                <button
+                  type="button"
+                  onClick={() => onTestReminder('routine')}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] text-[11px] font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-white dark:hover:bg-[#1E232A] cursor-pointer"
+                >
+                  تجربة
+                </button>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={preferences.routineReminderEnabled !== false}
+                onClick={() =>
+                  onUpdatePreferences({
+                    routineReminderEnabled: preferences.routineReminderEnabled === false,
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  preferences.routineReminderEnabled !== false
+                    ? 'bg-[#6B2D5C]'
+                    : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    preferences.routineReminderEnabled !== false ? '-translate-x-1' : '-translate-x-6'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* 3. تذكير التمارين اليومي */}
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Dumbbell className="h-4 w-4 text-[#3B8A5E] dark:text-[#8AD4AA]" />
+              <div>
+                <p className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                  تذكير التمارين الرياضية
+                </p>
+                <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                  تذكير يومي إذا لم تسجل تمرينك في ذلك اليوم
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                aria-label="وقت تذكير التمارين اليومي"
+                value={preferences.workoutReminderTime ?? '17:00'}
+                onChange={(e) => onUpdatePreferences({ workoutReminderTime: e.target.value })}
+                className="min-h-[36px] rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#1C2128] px-2.5 py-1 font-mono text-xs tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
+              />
+              {onTestReminder && (
+                <button
+                  type="button"
+                  onClick={() => onTestReminder('workout')}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] text-[11px] font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-white dark:hover:bg-[#1E232A] cursor-pointer"
+                >
+                  تجربة
+                </button>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(preferences.workoutReminderEnabled)}
+                onClick={() =>
+                  onUpdatePreferences({
+                    workoutReminderEnabled: !preferences.workoutReminderEnabled,
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  preferences.workoutReminderEnabled
+                    ? 'bg-[#3B8A5E]'
+                    : 'bg-[#CBD2DC] dark:bg-[#38414E]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    preferences.workoutReminderEnabled ? '-translate-x-1' : '-translate-x-6'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* ساعات عدم الإزعاج */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div>
               <label htmlFor="dnd-from" className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
@@ -312,7 +638,8 @@ export function SettingsView({
               <input
                 id="dnd-from"
                 type="time"
-                defaultValue="22:00"
+                value={preferences.dndFrom ?? '22:00'}
+                onChange={(e) => onUpdatePreferences({ dndFrom: e.target.value })}
                 className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
               />
             </div>
@@ -323,7 +650,8 @@ export function SettingsView({
               <input
                 id="dnd-to"
                 type="time"
-                defaultValue="04:00"
+                value={preferences.dndTo ?? '04:00'}
+                onChange={(e) => onUpdatePreferences({ dndTo: e.target.value })}
                 className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 font-mono text-sm tabular-nums text-[#181D24] dark:text-[#F1F4F8]"
               />
             </div>
@@ -464,10 +792,10 @@ export function SettingsView({
             </div>
             <div>
               <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                حماية الخصوصية (البصمة / الوجه)
+                حماية الخصوصية (القفل المحلي)
               </h2>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                قفل التطبيق عند الفتح عبر androidx.biometric
+                قفل التطبيق وحماية سجلاتك برمز PIN محلي على جهازك دون إرسال أي بيانات.
               </p>
             </div>
           </div>
@@ -486,19 +814,58 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 6 & 7. Backup & Export JSON */}
-      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
-            <Download className="h-5 w-5" />
+      {/* 6 & 7. حالة التخزين المحلي والعمل بدون إنترنت والنسخ الاحتياطي */}
+      <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Database className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                التخزين المحلي والنسخ الاحتياطي (بدون إنترنت)
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                تُحفظ كافة البيانات تلقائياً في LocalStorage وتتوفر للاستخدام دون اتصال.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              النسخ الاحتياطي وتصدير البيانات
-            </h2>
-            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              تصدير أو استعادة كافة بيانات الروتين واليوميات بصيغة JSON
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-semibold ${
+              isOnline
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            {!isOnline && <WifiOff className="h-3.5 w-3.5" />}
+            <span>{isOnline ? 'متصل · المزامنة المحلية نشطة' : 'وضع عدم الاتصال · البيانات محفوظة'}</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3">
+            <p className="font-mono text-lg font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+              {routines.length}
             </p>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">مهام مجدولة</p>
+          </div>
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3">
+            <p className="font-mono text-lg font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+              {logsCount}
+            </p>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">أيام مسجلة</p>
+          </div>
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3">
+            <p className="font-mono text-lg font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+              {workoutsCount}
+            </p>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">تمارين منجزة</p>
+          </div>
+          <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161B] border border-[#E6E8EC] dark:border-[#262C34] p-3">
+            <p className="font-mono text-lg font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+              {focusSessionsCount}
+            </p>
+            <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">جلسات تركيز</p>
           </div>
         </div>
 
@@ -510,7 +877,7 @@ export function SettingsView({
           className="hidden"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           <button
             type="button"
             onClick={onExportData}
@@ -714,17 +1081,33 @@ export function SettingsView({
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => { setLangModalOpen(false); setStatusMessage({ type: 'success', text: 'تم تطبيق اللغة العربية.' }); }}
-                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+                onClick={() => {
+                  onUpdatePreferences({ language: 'ar' });
+                  setLangModalOpen(false);
+                  setStatusMessage({ type: 'success', text: 'تم حفظ اللغة العربية وتطبيقها.' });
+                }}
+                className={`w-full text-right p-3 rounded-xl text-sm font-medium transition-colors ${
+                  preferences.language !== 'en'
+                    ? 'bg-[#6B2D5C]/12 text-[#6B2D5C] dark:text-[#DBA3CE] border border-[#6B2D5C]/30'
+                    : 'bg-[#F7F8FA] dark:bg-[#1E232A] text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]'
+                }`}
               >
-                العربية (Arabic) — مفعلة
+                العربية (Arabic) {preferences.language !== 'en' ? '— مفعلة' : ''}
               </button>
               <button
                 type="button"
-                onClick={() => { setLangModalOpen(false); setStatusMessage({ type: 'success', text: 'English language selected.' }); }}
-                className="w-full text-right p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]"
+                onClick={() => {
+                  onUpdatePreferences({ language: 'en' });
+                  setLangModalOpen(false);
+                  setStatusMessage({ type: 'success', text: 'تم حفظ تفضيل اللغة الإنجليزية.' });
+                }}
+                className={`w-full text-right p-3 rounded-xl text-sm font-medium transition-colors ${
+                  preferences.language === 'en'
+                    ? 'bg-[#6B2D5C]/12 text-[#6B2D5C] dark:text-[#DBA3CE] border border-[#6B2D5C]/30'
+                    : 'bg-[#F7F8FA] dark:bg-[#1E232A] text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#EFF2F5]'
+                }`}
               >
-                English (إنجليزي)
+                English (إنجليزي) {preferences.language === 'en' ? '— مفعلة' : ''}
               </button>
             </div>
             <button

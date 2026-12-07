@@ -1,12 +1,20 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { CATEGORY_META, DAY_LABELS_SHORT, getCategoryLabel, inferTimeBlock } from '../data/defaults';
-import { Gender, RoutineCategory, RoutineItem, RoutineStep, TimeBlock } from '../types/routine';
+import { DAY_LABELS_SHORT, getCategoryLabel, inferTimeBlock } from '../data/defaults';
+import {
+  CategoryConfig,
+  Gender,
+  RoutineCategory,
+  RoutineItem,
+  RoutineStep,
+  TimeBlock,
+} from '../types/routine';
 
 interface RoutineEditorSheetProps {
   isOpen: boolean;
   editingRoutine: RoutineItem | null;
   gender?: Gender;
+  categories?: Record<string, CategoryConfig>;
   onSave: (
     data: Omit<RoutineItem, 'id' | 'createdAt' | 'order' | 'enabled' | 'iconName'> & {
       id?: string;
@@ -37,10 +45,19 @@ export function RoutineEditorSheet({
   isOpen,
   editingRoutine,
   gender = 'male',
+  categories,
   onSave,
   onDelete,
   onClose,
 }: RoutineEditorSheetProps) {
+  // دمج التصنيفات الافتراضية مع أي تصنيفات مخصصة أنشأها المستخدم
+  const availableCategories = useMemo(() => {
+    const merged = new Set<string>(CATEGORIES);
+    if (categories) {
+      Object.keys(categories).forEach((key) => merged.add(key));
+    }
+    return Array.from(merged) as RoutineCategory[];
+  }, [categories]);
   const [title, setTitle] = useState('');
   const [block, setBlock] = useState<TimeBlock>('morning');
   const [category, setCategory] = useState<RoutineCategory>('SELF_CARE');
@@ -230,9 +247,9 @@ export function RoutineEditorSheet({
                   onChange={(e) => setCategory(e.target.value as RoutineCategory)}
                   className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
                 >
-                  {CATEGORIES.map((c) => (
+                  {availableCategories.map((c) => (
                     <option key={c} value={c}>
-                      {getCategoryLabel(c, gender)}
+                      {getCategoryLabel(c, gender, categories)}
                     </option>
                   ))}
                 </select>

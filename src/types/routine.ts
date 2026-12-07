@@ -7,7 +7,18 @@ export type RoutineCategory =
   | 'FITNESS'
   | 'WORK'
   | 'SLEEP'
-  | 'SELF_CARE';
+  | 'SELF_CARE'
+  | (string & {});
+
+export interface FocusSessionLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  routineId?: string;
+  routineTitle: string;
+  mode: 'focus' | 'break';
+  durationMinutes: number;
+  completedAt: number;
+}
 
 export type SkinType = 'normal' | 'dry' | 'oily' | 'combination' | 'sensitive';
 
@@ -202,8 +213,17 @@ export interface CategoryConfig {
 
 export interface UserPreferences {
   theme: 'light' | 'dark';
+  language?: 'ar' | 'en';
   dailyWaterGoal: number;
   notificationsEnabled: boolean;
+  dndFrom?: string; // HH:mm
+  dndTo?: string; // HH:mm
+  waterReminderEnabled?: boolean;
+  waterReminderIntervalHours?: number;
+  routineReminderEnabled?: boolean;
+  routineReminderTime?: string; // HH:mm
+  workoutReminderEnabled?: boolean;
+  workoutReminderTime?: string; // HH:mm
   tasbeehSoundEnabled?: boolean;
   tasbeehHapticEnabled?: boolean;
 }
@@ -218,6 +238,7 @@ export interface RoutineStoreState {
   selfCareActivities: Record<string, SelfCareActivityItem[]>;
   journalEntries: Record<string, JournalEntryItem>;
   workoutLogs: WorkoutLog[];
+  focusSessions?: FocusSessionLog[];
 }
 
 export interface RoutineTemplate {

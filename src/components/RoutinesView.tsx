@@ -1,17 +1,30 @@
 import { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import {
-  CATEGORY_META,
+  addDays,
   DAY_LABELS_SHORT,
   formatDurationArabic,
   getCategoryLabel,
+  resolveCategoryMeta,
   ROUTINE_TEMPLATES,
+  toDateKey,
 } from '../data/defaults';
-import { Gender, RoutineItem, RoutineTemplate, TimeBlock } from '../types/routine';
+import {
+  CategoryConfig,
+  DailyLog,
+  Gender,
+  RoutineItem,
+  RoutineTemplate,
+  TimeBlock,
+} from '../types/routine';
 
 interface RoutinesViewProps {
   routines: RoutineItem[];
   gender?: Gender;
+  categories?: Record<string, CategoryConfig>;
+  completedTodayIds?: string[];
+  logs?: Record<string, DailyLog>;
+  onToggleCompleteToday?: (routineId: string) => void;
   onToggleDay: (routineId: string, dayIndex: number) => void;
   onToggleEnabled: (routineId: string) => void;
   onEditRoutine: (routine: RoutineItem) => void;
@@ -45,9 +58,15 @@ const BLOCK_LABELS: Record<'all' | TimeBlock, string> = {
   evening: 'المساء',
 };
 
+type StatusFilter = 'all' | 'enabled' | 'paused' | 'done_today';
+
 export function RoutinesView({
   routines,
   gender = 'male',
+  categories,
+  completedTodayIds = [],
+  logs = {},
+  onToggleCompleteToday,
   onToggleDay,
   onToggleEnabled,
   onEditRoutine,
@@ -56,12 +75,50 @@ export function RoutinesView({
   onAddTemplate,
 }: RoutinesViewProps) {
   const [activeFilter, setActiveFilter] = useState<'all' | TimeBlock>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [addedTemplateIds, setAddedTemplateIds] = useState<string[]>([]);
 
   const existingTitles = useMemo(
     () => new Set(routines.map((r) => r.title.trim())),
     [routines]
   );
+
+  // استخراج التصنيفات المتاحة للتصفية من المهام والتصنيفات المخصصة
+  const filterCategories = useMemo(() => {
+    const keys = new Set<string>();
+    if (categories) {
+      Object.keys(categories).forEach((k) => keys.add(k));
+    }
+    routines.forEach((r) => keys.add(r.category));
+    return Array.from(keys);
+  }, [categories, routines]);
+
+  // حساب معدل التزام كل مهمة خلال آخر 7 أيام
+  const weeklyAdherenceByRoutine = useMemo(() => {
+    const today = new Date();
+    const map: Record<string, { done: number; scheduled: number }> = {};
+    for (const r of routines) {
+      let done = 0;
+      let scheduled = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(today, -i);
+        const dow = d.getDay();
+        if (r.daysOfWeek.includes(dow)) {
+          scheduled += 1;
+          const dayLog = logs[toDateKey(d)];
+          if (dayLog?.completedRoutineIds.includes(r.id)) {
+            done += 1;
+          }
+        }
+      }
+      map[r.id] = { done, scheduled };
+    }
+    return map;
+  }, [routines, logs]);
+
+  const completedSet = useMemo(() => new Set(completedTodayIds), [completedTodayIds]);
 
   const visibleBlocks =
     activeFilter === 'all'
@@ -73,54 +130,147 @@ export function RoutinesView({
     setAddedTemplateIds((prev) => [...prev, tpl.id]);
   };
 
+  const todayDow = new Date().getDay();
+  const enabledCount = routines.filter((r) => r.enabled).length;
+  const doneTodayCount = routines.filter(
+    (r) => r.enabled && r.daysOfWeek.includes(todayDow) && completedSet.has(r.id)
+  ).length;
+  const scheduledTodayCount = routines.filter(
+    (r) => r.enabled && r.daysOfWeek.includes(todayDow)
+  ).length;
+
   return (
     <div className="space-y-8">
       {/* Header Row */}
-      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-            مكتبة الروتين
-          </h1>
-          <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            {gender === 'male'
-              ? 'فعّل المهام أو أوقفها مؤقتاً، وحدّد أيام التكرار لكل عادة في جدولك.'
-              : 'فعّلي المهام أو أوقفيها مؤقتاً، وحدّدي أيام التكرار لكل عادة في جدولك.'}
-          </p>
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
+              المهام ومكتبة الروتين
+            </h1>
+            <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
+              {gender === 'male'
+                ? 'فعّل المهام أو أوقفها مؤقتاً، وتابع إنجاز اليوم وأيام التكرار لكل عادة.'
+                : 'فعّلي المهام أو أوقفيها مؤقتاً، وتابعي إنجاز اليوم وأيام التكرار لكل عادة.'}{' '}
+              <span className="font-mono text-xs text-[#6B2D5C] dark:text-[#DBA3CE] tabular-nums">
+                ({enabledCount} مفعّلة · {doneTodayCount}/{scheduledTodayCount} لليوم)
+              </span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={onOpenNewRoutine}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#6B2D5C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#552349] transition-colors dark:bg-[#8E437C] dark:hover:bg-[#7A376A] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>مهمة جديدة</span>
+            </button>
+
+            {/* Interactive Segmented Block Filter */}
+            <div
+              role="tablist"
+              aria-label="تصفية الفترات"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-1"
+            >
+              {(['all', 'morning', 'midday', 'evening'] as const).map((tab) => {
+                const active = activeFilter === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveFilter(tab)}
+                    className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-white text-[#181D24] shadow-xs dark:bg-[#242B34] dark:text-[#F1F4F8]'
+                        : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
+                    }`}
+                  >
+                    {BLOCK_LABELS[tab]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        {/* Interactive Segmented Block Filter */}
-        <div
-          role="tablist"
-          aria-label="تصفية الفترات"
-          className="inline-flex items-center gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-1 self-start sm:self-auto"
-        >
-          {(['all', 'morning', 'midday', 'evening'] as const).map((tab) => {
-            const active = activeFilter === tab;
-            return (
+        {/* شريط البحث والتصفية حسب الحالة والتصنيف */}
+        <div className="rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7A8494]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث عن مهمة بالاسم أو الملاحظات..."
+              aria-label="بحث في المهام"
+              className="w-full min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-3 py-1.5 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: 'الكل' },
+                { id: 'enabled', label: 'المفعّلة' },
+                { id: 'paused', label: 'المتوقفة' },
+                { id: 'done_today', label: 'منجزة اليوم' },
+              ] as const
+            ).map((s) => (
               <button
-                key={tab}
+                key={s.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveFilter(tab)}
-                className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-white text-[#181D24] shadow-xs dark:bg-[#242B34] dark:text-[#F1F4F8]'
-                    : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
+                onClick={() => setStatusFilter(s.id)}
+                className={`min-h-[36px] rounded-xl px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                  statusFilter === s.id
+                    ? 'bg-[#181D24] text-white dark:bg-[#F1F4F8] dark:text-[#14181D]'
+                    : 'bg-[#EFF2F5] text-[#5B6472] hover:text-[#181D24] dark:bg-[#1E232A] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
                 }`}
               >
-                {BLOCK_LABELS[tab]}
+                {s.label}
               </button>
-            );
-          })}
+            ))}
+
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="تصفية حسب التصنيف"
+              className="min-h-[36px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3 py-1 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
+            >
+              <option value="ALL">كل التصنيفات</option>
+              {filterCategories.map((c) => (
+                <option key={c} value={c}>
+                  {getCategoryLabel(c, gender, categories)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </section>
 
       {/* Grouped Routine Lists */}
       <div className="space-y-6">
         {visibleBlocks.map((blockMeta) => {
+          const normalizedQuery = searchQuery.trim().toLowerCase();
           const items = routines
-            .filter((r) => r.block === blockMeta.id)
+            .filter((r) => {
+              if (r.block !== blockMeta.id) return false;
+              if (categoryFilter !== 'ALL' && r.category !== categoryFilter) return false;
+              if (statusFilter === 'enabled' && !r.enabled) return false;
+              if (statusFilter === 'paused' && r.enabled) return false;
+              if (statusFilter === 'done_today' && !completedSet.has(r.id)) return false;
+              if (
+                normalizedQuery &&
+                !r.title.toLowerCase().includes(normalizedQuery) &&
+                !r.notes.toLowerCase().includes(normalizedQuery)
+              ) {
+                return false;
+              }
+              return true;
+            })
             .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
 
           return (
@@ -161,7 +311,12 @@ export function RoutinesView({
               ) : (
                 <ul className="divide-y divide-[#EEF0F3] dark:divide-[#242A33]">
                   {items.map((routine) => {
-                    const catMeta = CATEGORY_META[routine.category];
+                    const catMeta = resolveCategoryMeta(routine.category, categories);
+                    const isDoneToday = completedSet.has(routine.id);
+                    const adherence = weeklyAdherenceByRoutine[routine.id] ?? {
+                      done: 0,
+                      scheduled: 0,
+                    };
                     return (
                       <li
                         key={routine.id}
@@ -169,33 +324,75 @@ export function RoutinesView({
                           routine.enabled ? '' : 'opacity-60'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2.5">
-                            <h3 className="text-[15px] font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                              {routine.title}
-                            </h3>
-                            {!routine.enabled && (
-                              <span className="text-xs text-[#7A8494] dark:text-[#8E97A6]">
-                                (متوقفة)
-                              </span>
-                            )}
+                        <div className="flex items-start gap-3 min-w-0">
+                          {onToggleCompleteToday && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleCompleteToday(routine.id)}
+                              aria-label={
+                                isDoneToday
+                                  ? `إلغاء إنجاز ${routine.title} لليوم`
+                                  : `إنجاز ${routine.title} لليوم`
+                              }
+                              aria-pressed={isDoneToday}
+                              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] hover:border-[#6B2D5C] transition-colors cursor-pointer"
+                              style={
+                                isDoneToday
+                                  ? {
+                                      backgroundColor: catMeta.colorHex,
+                                      borderColor: catMeta.colorHex,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              <Check
+                                className={`h-4 w-4 ${
+                                  isDoneToday ? 'text-white' : 'text-[#94A0B0]'
+                                }`}
+                                strokeWidth={2.5}
+                              />
+                            </button>
+                          )}
+
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3
+                                className={`text-[15px] font-semibold ${
+                                  isDoneToday
+                                    ? 'text-[#6B7483] line-through dark:text-[#8E97A6]'
+                                    : 'text-[#181D24] dark:text-[#F1F4F8]'
+                                }`}
+                              >
+                                {routine.title}
+                              </h3>
+                              {!routine.enabled && (
+                                <span className="text-xs text-[#7A8494] dark:text-[#8E97A6]">
+                                  (متوقفة)
+                                </span>
+                              )}
+                              {adherence.scheduled > 0 && (
+                                <span className="font-mono text-[11px] text-[#5B6472] dark:text-[#9BA4B2] bg-[#F3F5F8] dark:bg-[#1E232A] rounded-lg px-2 py-0.5 tabular-nums">
+                                  الأسبوع: {adherence.done}/{adherence.scheduled}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                              <span className="font-mono tabular-nums" dir="ltr">
+                                {routine.scheduledTime}
+                              </span>{' '}
+                              <span aria-hidden="true">·</span>{' '}
+                              <span className="font-mono tabular-nums">
+                                {formatDurationArabic(routine.durationMinutes)}
+                              </span>{' '}
+                              <span aria-hidden="true">·</span>{' '}
+                              <span className={`font-medium ${catMeta.textClass}`}>
+                                {getCategoryLabel(routine.category, gender, categories)}
+                              </span>{' '}
+                              <span aria-hidden="true">·</span>{' '}
+                              <span className="font-mono tabular-nums">{routine.steps.length}</span>{' '}
+                              خطوات
+                            </p>
                           </div>
-                          <p className="mt-1 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                            <span className="font-mono tabular-nums" dir="ltr">
-                              {routine.scheduledTime}
-                            </span>{' '}
-                            <span aria-hidden="true">·</span>{' '}
-                            <span className="font-mono tabular-nums">
-                              {formatDurationArabic(routine.durationMinutes)}
-                            </span>{' '}
-                            <span aria-hidden="true">·</span>{' '}
-                            <span className={`font-medium ${catMeta.textClass}`}>
-                              {getCategoryLabel(routine.category, gender)}
-                            </span>{' '}
-                            <span aria-hidden="true">·</span>{' '}
-                            <span className="font-mono tabular-nums">{routine.steps.length}</span>{' '}
-                            خطوات
-                          </p>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
@@ -293,7 +490,7 @@ export function RoutinesView({
           {ROUTINE_TEMPLATES.map((tpl) => {
             const alreadyAdded =
               addedTemplateIds.includes(tpl.id) || existingTitles.has(tpl.title.trim());
-            const catMeta = CATEGORY_META[tpl.category];
+            const catMeta = resolveCategoryMeta(tpl.category, categories);
 
             return (
               <div
@@ -303,7 +500,7 @@ export function RoutinesView({
                 <div>
                   <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                     <span className={`font-medium ${catMeta.textClass}`}>
-                      {getCategoryLabel(tpl.category, gender)}
+                      {getCategoryLabel(tpl.category, gender, categories)}
                     </span>{' '}
                     <span aria-hidden="true">·</span>{' '}
                     <span className="font-mono tabular-nums">

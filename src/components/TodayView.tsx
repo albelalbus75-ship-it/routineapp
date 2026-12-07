@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Droplets,
+  Dumbbell,
+  Flame,
   Minus,
   Pencil,
   Play,
@@ -13,7 +16,6 @@ import {
 import {
   addDays,
   calculateCycleDay,
-  CATEGORY_META,
   DAY_NAMES,
   EDITORIAL_IMAGES,
   formatDurationArabic,
@@ -22,16 +24,20 @@ import {
   getMoodLabel,
   getUserGoalLabel,
   PHASE_GUIDANCE,
+  resolveCategoryMeta,
   SKIN_TYPE_LABELS,
   toDateKey,
 } from '../data/defaults';
 import {
+  AppTab,
+  CategoryConfig,
   CycleSettings,
   DailyLog,
   MoodOption,
   RoutineCategory,
   RoutineItem,
   UserProfile,
+  WorkoutLog,
 } from '../types/routine';
 import { DailyTimeline } from './DailyTimeline';
 import { EditorialImage } from './EditorialImage';
@@ -46,6 +52,10 @@ interface TodayViewProps {
   log: DailyLog;
   allLogs: Record<string, DailyLog>;
   cycle: CycleSettings;
+  categories?: Record<string, CategoryConfig>;
+  workoutLogs?: WorkoutLog[];
+  streakDays?: number;
+  onNavigateTab?: (tab: AppTab) => void;
   onToggleRoutine: (routineId: string) => void;
   onToggleStep: (routineId: string, stepId: string) => void;
   onUpdateWater: (delta: number) => void;
@@ -85,6 +95,10 @@ export function TodayView({
   log,
   allLogs,
   cycle,
+  categories,
+  workoutLogs = [],
+  streakDays = 0,
+  onNavigateTab,
   onToggleRoutine,
   onToggleStep,
   onUpdateWater,
@@ -182,7 +196,7 @@ export function TodayView({
   );
   const phaseData = PHASE_GUIDANCE[cycleInfo.phase];
 
-  const currentHour = new Date().getHours();
+  const currentHour = liveNow.getHours();
   const heroImage =
     categoryFilter === 'SLEEP' || (categoryFilter === 'ALL' && currentHour >= 18)
       ? EDITORIAL_IMAGES.evening
@@ -199,6 +213,16 @@ export function TodayView({
   const waterProgress = Math.min(
     100,
     Math.round((log.waterGlasses / Math.max(1, log.waterGoal)) * 100)
+  );
+
+  // ملخص تمارين اليوم المختار للعرض في لوحة التحكم
+  const dayWorkouts = useMemo(
+    () => workoutLogs.filter((w) => w.date === selectedDateKey),
+    [workoutLogs, selectedDateKey]
+  );
+  const dayWorkoutCalories = useMemo(
+    () => dayWorkouts.reduce((sum, w) => sum + (w.calories || 0), 0),
+    [dayWorkouts]
   );
 
   return (
@@ -337,6 +361,116 @@ export function TodayView({
         </div>
       </section>
 
+      {/* شريط ملخص لوحة التحكم اليومية السريع */}
+      <section
+        aria-label="ملخص لوحة التحكم اليومية"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+      >
+        {/* بطاقة المهام */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('routines')}
+          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#6B2D5C]/45 dark:hover:border-[#DBA3CE]/45 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
+              المهام المنجزة
+            </span>
+            <CheckCircle2 className="h-4 w-4 text-[#6B2D5C] dark:text-[#DBA3CE] shrink-0" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+            {completedCount}
+            <span className="text-sm font-normal text-[#7A8494]"> / {totalCount}</span>
+          </p>
+          <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+            نسبة الإنجاز <span className="font-mono tabular-nums">{completionPct}%</span>
+          </p>
+        </button>
+
+        {/* بطاقة الماء مع إضافة سريعة */}
+        <div className="rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('water')}
+              className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-[#F1F4F8] text-right cursor-pointer"
+            >
+              شرب الماء
+            </button>
+            <Droplets className="h-4 w-4 text-[#2F79B8] dark:text-[#8BC2F0] shrink-0" />
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('water')}
+              className="font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums cursor-pointer"
+            >
+              {log.waterGlasses}
+              <span className="text-sm font-normal text-[#7A8494]"> / {log.waterGoal}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateWater(1)}
+              aria-label="إضافة كوب ماء سريع"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF5FB] text-[#2F79B8] hover:bg-[#DDEBF8] dark:bg-[#162431] dark:text-[#8BC2F0] transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+            {waterProgress >= 100 ? 'تم بلوغ الهدف اليومي' : `${waterProgress}% من الهدف`}
+          </p>
+        </div>
+
+        {/* بطاقة التمارين اليومية */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('fitness')}
+          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#3B8A5E]/45 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
+              التمارين اليوم
+            </span>
+            <Dumbbell className="h-4 w-4 text-[#3B8A5E] dark:text-[#8AD4AA] shrink-0" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+            {dayWorkouts.length}
+            <span className="text-xs font-sans font-normal text-[#7A8494] mr-1">تمرين</span>
+          </p>
+          <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+            {dayWorkoutCalories > 0 ? (
+              <>
+                حرق <span className="font-mono tabular-nums">{dayWorkoutCalories}</span> سعرة
+              </>
+            ) : (
+              'ابدأ تمرينك الآن'
+            )}
+          </p>
+        </button>
+
+        {/* بطاقة السلسلة والإحصائيات */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('stats')}
+          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#C26D1F]/45 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
+              سلسلة الالتزام
+            </span>
+            <Flame className="h-4 w-4 text-[#C26D1F] dark:text-[#F0B478] shrink-0" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
+            {streakDays}
+            <span className="text-xs font-sans font-normal text-[#7A8494] mr-1">يوم</span>
+          </p>
+          <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+            عرض الإحصائيات الأسبوعية
+          </p>
+        </button>
+      </section>
+
       {/* Main Responsive 2-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Right/Primary 8 Columns: خط سير يومك (Timeline + Compact List) */}
@@ -456,6 +590,7 @@ export function TodayView({
               completedStepIds={log.completedStepIds}
               isViewingToday={isViewingToday}
               gender={user.gender}
+              categories={categories}
               onToggleRoutine={onToggleRoutine}
               onToggleStep={onToggleStep}
               onStartTimer={onStartTimer}
@@ -482,7 +617,7 @@ export function TodayView({
                 const isDone = log.completedRoutineIds.includes(routine.id);
                 const isExpanded = expandedRoutineId === routine.id;
                 const doneSteps = log.completedStepIds[routine.id] ?? [];
-                const catMeta = CATEGORY_META[routine.category];
+                const catMeta = resolveCategoryMeta(routine.category, categories);
 
                 return (
                   <li
@@ -551,7 +686,7 @@ export function TodayView({
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className={`font-medium ${catMeta.textClass}`}>
-                            {getCategoryLabel(routine.category, user.gender)}
+                            {getCategoryLabel(routine.category, user.gender, categories)}
                           </span>
                           {routine.steps.length > 0 && (
                             <>
