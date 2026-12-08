@@ -1,40 +1,41 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  Sparkles,
   History,
-  Plus,
   Check,
-  X,
   Save,
   CheckCircle,
-  Calendar,
-  Flame,
-  Heart,
-  Smile,
-  Meh,
-  Frown,
-  Meh as NeutralIcon,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Gender, SelfCareActivityItem, SelfCareCategoryType, JournalEntryItem } from '../types/routine';
 
 export type MoodType = 'GREAT' | 'GOOD' | 'OKAY' | 'SAD' | 'BAD';
 
-export const MOOD_ITEMS: { id: MoodType; emoji: string; label: string; maleLabel: string }[] = [
-  { id: 'GREAT', emoji: '🤩', label: 'رائعة', maleLabel: 'ممتاز' },
-  { id: 'GOOD', emoji: '😊', label: 'جيدة', maleLabel: 'جيد' },
-  { id: 'OKAY', emoji: '😐', label: 'عادية', maleLabel: 'عادي' },
-  { id: 'SAD', emoji: '😔', label: 'حزينة', maleLabel: 'حزين' },
-  { id: 'BAD', emoji: '😢', label: 'صعبة', maleLabel: 'متعب' },
+export const MOOD_ITEMS: { id: MoodType; emoji: string; label: string; maleLabel: string; enLabel: string }[] = [
+  { id: 'GREAT', emoji: '🤩', label: 'رائعة', maleLabel: 'ممتاز', enLabel: 'Great' },
+  { id: 'GOOD', emoji: '😊', label: 'جيدة', maleLabel: 'جيد', enLabel: 'Good' },
+  { id: 'OKAY', emoji: '😐', label: 'عادية', maleLabel: 'عادي', enLabel: 'Okay' },
+  { id: 'SAD', emoji: '😔', label: 'حزينة', maleLabel: 'حزين', enLabel: 'Low' },
+  { id: 'BAD', emoji: '😢', label: 'صعبة', maleLabel: 'متعب', enLabel: 'Tough' },
 ];
 
-export const SELF_CARE_CATEGORIES: { id: SelfCareCategoryType; label: string }[] = [
-  { id: 'MIND', label: 'ذهني' },
-  { id: 'BODY', label: 'جسدي' },
-  { id: 'SOUL', label: 'روحي' },
-  { id: 'SOCIAL', label: 'اجتماعي' },
-  { id: 'HOBBY', label: 'هواية' },
+export const SELF_CARE_CATEGORIES: { id: SelfCareCategoryType; label: string; enLabel: string }[] = [
+  { id: 'MIND', label: 'ذهني', enLabel: 'Mind' },
+  { id: 'BODY', label: 'جسدي', enLabel: 'Body' },
+  { id: 'SOUL', label: 'روحي', enLabel: 'Soul' },
+  { id: 'SOCIAL', label: 'اجتماعي', enLabel: 'Social' },
+  { id: 'HOBBY', label: 'هواية', enLabel: 'Hobby' },
 ];
+
+const DEFAULT_ACTIVITY_TITLE_EN: Record<string, string> = {
+  'قراءة 10 صفحات': 'Read 10 pages',
+  'تنفس عميق 5 دقائق': '5-min deep breathing',
+  'مشي في الهواء الطلق': 'Outdoor walk',
+  'وقت بدون شاشة (30 د)': 'Screen-free time (30m)',
+  'هواية مفضلة': 'Favorite hobby',
+  'تواصل مع الأصدقاء والأهل': 'Connect with friends & family',
+  'تواصل مع صديقة/أهل': 'Connect with friends & family',
+};
 
 interface SelfCareScreenProps {
   currentDateKey: string;
@@ -61,6 +62,7 @@ export function SelfCareScreen({
   onAddActivity,
   onDeleteActivity,
 }: SelfCareScreenProps) {
+  const { isEn, tr } = useLanguage();
   const [mood, setMood] = useState<MoodType>(
     (journalEntry?.mood as MoodType) || 'GOOD'
   );
@@ -105,12 +107,20 @@ export function SelfCareScreen({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#181D24] dark:text-[#F1F4F8]">
-            {gender === 'male' ? 'التطوير الذاتي والامتنان 🌿' : 'العناية الذاتية والامتنان 🌸'}
+            {isEn
+              ? gender === 'male'
+                ? 'Self-Growth & Gratitude 🌿'
+                : 'Self-Care & Gratitude 🌸'
+              : gender === 'male'
+                ? 'التطوير الذاتي والامتنان 🌿'
+                : 'العناية الذاتية والامتنان 🌸'}
           </h1>
           <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            {gender === 'male'
-              ? 'خصّص وقتاً لروحك، عقلك، وجسدك بتوازن وهدوء'
-              : 'خصّصي وقتاً لروحكِ، عقلكِ، وجسدكِ بتناغم وهدوء'}
+            {isEn
+              ? 'Dedicate calm, balanced time to nurture your soul, mind, and body'
+              : gender === 'male'
+                ? 'خصّص وقتاً لروحك، عقلك، وجسدك بتوازن وهدوء'
+                : 'خصّصي وقتاً لروحكِ، عقلكِ، وجسدكِ بتناغم وهدوء'}
           </p>
         </div>
         <button
@@ -119,7 +129,7 @@ export function SelfCareScreen({
           className="flex items-center gap-2 rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-4 py-2 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-sm hover:bg-black/5 transition-all"
         >
           <History className="h-4 w-4 text-[#26A69A]" />
-          <span>السجل السابق</span>
+          <span>{tr('السجل السابق', 'Past Entries')}</span>
         </button>
       </div>
 
@@ -131,19 +141,27 @@ export function SelfCareScreen({
       >
         <div>
           <h2 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-            {new Date().toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {new Date().toLocaleDateString(isEn ? 'en-US' : 'ar-SA', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            })}
           </h2>
           <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
-            {gender === 'male'
-              ? 'خذ وقتك لنفسك اليوم واستشعر نعم الله 💚'
-              : 'خذي وقتكِ لنفسك اليوم واستشعري نعم الله 💚'}
+            {isEn
+              ? 'Take a moment for yourself today and appreciate every blessing 💚'
+              : gender === 'male'
+                ? 'خذ وقتك لنفسك اليوم واستشعر نعم الله 💚'
+                : 'خذي وقتكِ لنفسك اليوم واستشعري نعم الله 💚'}
           </p>
         </div>
         <div className="flex items-center gap-2 bg-white/80 dark:bg-[#171B20]/80 backdrop-blur-md px-4 py-2 rounded-2xl shadow-sm border border-[#26A69A]/20">
           <span className="text-xl">🔥</span>
           <div className="text-center">
             <span className="block font-mono text-base font-bold text-[#26A69A]">{gratitudeStreak}</span>
-            <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">أيام متتالية</span>
+            <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+              {tr('أيام متتالية', 'Day Streak')}
+            </span>
           </div>
         </div>
       </motion.div>
@@ -151,7 +169,7 @@ export function SelfCareScreen({
       {/* 2. Mood Picker */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4 shadow-sm">
         <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          {gender === 'male' ? 'كيف حالك اليوم؟' : 'كيف حالكِ اليوم؟'}
+          {isEn ? 'How are you feeling today?' : gender === 'male' ? 'كيف حالك اليوم؟' : 'كيف حالكِ اليوم؟'}
         </h3>
         <div className="grid grid-cols-5 gap-2 sm:gap-4">
           {MOOD_ITEMS.map((item) => {
@@ -172,7 +190,7 @@ export function SelfCareScreen({
               >
                 <span className="text-2xl sm:text-3xl">{item.emoji}</span>
                 <span className={`text-[11px] sm:text-xs font-semibold ${isSelected ? 'text-[#26A69A]' : 'text-[#5B6472] dark:text-[#9BA4B2]'}`}>
-                  {gender === 'male' ? item.maleLabel : item.label}
+                  {isEn ? item.enLabel : gender === 'male' ? item.maleLabel : item.label}
                 </span>
               </button>
             );
@@ -183,7 +201,7 @@ export function SelfCareScreen({
       {/* 3. Gratitude 3 items */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4 shadow-sm">
         <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          🙏 ثلاثة أشياء أشكر الله عليها اليوم
+          {tr('🙏 ثلاثة أشياء أشكر الله عليها اليوم', '🙏 Three things I am grateful for today')}
         </h3>
         <div className="space-y-3">
           {[0, 1, 2].map((index) => (
@@ -202,10 +220,10 @@ export function SelfCareScreen({
                 }}
                 placeholder={
                   index === 0
-                    ? 'نعمة كبيرة اليوم…'
+                    ? tr('نعمة كبيرة اليوم…', 'A big blessing today…')
                     : index === 1
-                    ? 'شيء صغير أسعدني…'
-                    : 'شخص أشكره وأقدره…'
+                    ? tr('شيء صغير أسعدني…', 'A small moment of joy…')
+                    : tr('شخص أشكره وأقدره…', 'Someone I appreciate…')
                 }
                 className="w-full rounded-xl border border-[#CBD2DC] dark:border-[#38414E] bg-[#F7F8FA] dark:bg-[#12161A] px-4 py-2.5 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#26A69A] focus:outline-none transition-colors"
               />
@@ -217,7 +235,7 @@ export function SelfCareScreen({
       {/* 4. Reflection Journal Note */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4 shadow-sm">
         <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          📝 خاطرة اليوم والمفكرة الحرة
+          {tr('📝 خاطرة اليوم والمفكرة الحرة', "📝 Today's Reflection & Free Notes")}
         </h3>
         <textarea
           value={reflection}
@@ -227,9 +245,11 @@ export function SelfCareScreen({
           }}
           rows={4}
           placeholder={
-            gender === 'male'
-              ? 'اكتب بحرية… مشاعر، دعاء، فكرة، أو أي شيء يشغل بالك ويسكن روحك'
-              : 'اكتبي بحرية… مشاعر، دعاء، فكرة، أو أي شيء يشغل بالكِ ويسكن روحكِ'
+            isEn
+              ? 'Write freely… feelings, prayers, thoughts, or anything on your mind'
+              : gender === 'male'
+                ? 'اكتب بحرية… مشاعر، دعاء، فكرة، أو أي شيء يشغل بالك ويسكن روحك'
+                : 'اكتبي بحرية… مشاعر، دعاء، فكرة، أو أي شيء يشغل بالكِ ويسكن روحكِ'
           }
           className="w-full rounded-2xl border border-[#CBD2DC] dark:border-[#38414E] bg-[#F7F8FA] dark:bg-[#12161A] p-4 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#26A69A] focus:outline-none transition-colors resize-none"
         />
@@ -246,7 +266,11 @@ export function SelfCareScreen({
         }`}
       >
         {isSaved ? <CheckCircle className="h-5 w-5" /> : <Save className="h-5 w-5" />}
-        <span>{isSaved ? 'تم حفظ الامتنان واليومية ✓' : 'حفظ مدخلات اليوم'}</span>
+        <span>
+          {isSaved
+            ? tr('تم حفظ الامتنان واليومية ✓', 'Gratitude & Journal Saved ✓')
+            : tr('حفظ مدخلات اليوم', "Save Today's Entry")}
+        </span>
       </button>
 
       {/* 6. Self-Care Activities Checklist */}
@@ -254,10 +278,13 @@ export function SelfCareScreen({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              🌿 أنشطة العناية الذاتية
+              {tr('🌿 أنشطة العناية الذاتية', '🌿 Self-Care Activities')}
             </h3>
             <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              {completedCount} من {totalCount} مهام مكتملة
+              {tr(
+                `${completedCount} من ${totalCount} مهام مكتملة`,
+                `${completedCount} of ${totalCount} activities completed`
+              )}
             </p>
           </div>
           <button
@@ -265,7 +292,7 @@ export function SelfCareScreen({
             onClick={() => setShowAddActivity(true)}
             className="flex items-center gap-1.5 rounded-xl bg-[#26A69A] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#208B80] transition-all"
           >
-            <span>+ نشاط جديد</span>
+            <span>{tr('+ نشاط جديد', '+ New Activity')}</span>
           </button>
         </div>
 
@@ -280,7 +307,15 @@ export function SelfCareScreen({
         {/* List of Activities */}
         <div className="space-y-3">
           {activities.map((activity) => {
-            const catLabel = SELF_CARE_CATEGORIES.find((c) => c.id === activity.category)?.label || activity.category;
+            const catItem = SELF_CARE_CATEGORIES.find((c) => c.id === activity.category);
+            const catLabel = catItem ? (isEn ? catItem.enLabel : catItem.label) : activity.category;
+            const rawTitle =
+              gender === 'male' && activity.title === 'تواصل مع صديقة/أهل'
+                ? 'تواصل مع صديق/أهل'
+                : activity.title;
+            const displayTitle = isEn
+              ? DEFAULT_ACTIVITY_TITLE_EN[activity.title] ?? rawTitle
+              : rawTitle;
             return (
               <div
                 key={activity.id}
@@ -301,9 +336,7 @@ export function SelfCareScreen({
                   </span>
                   <div>
                     <h4 className={`font-display text-sm font-semibold ${activity.completed ? 'line-through text-[#5B6472] dark:text-[#9BA4B2]' : 'text-[#181D24] dark:text-[#F1F4F8]'}`}>
-                      {gender === 'male' && activity.title === 'تواصل مع صديقة/أهل'
-                        ? 'تواصل مع صديق/أهل'
-                        : activity.title}
+                      {displayTitle}
                     </h4>
                     <span className="text-[10px] font-medium text-[#26A69A]">
                       {catLabel}
@@ -328,7 +361,7 @@ export function SelfCareScreen({
                       onDeleteActivity(activity.id);
                     }}
                     className="opacity-0 group-hover:opacity-100 flex h-7 w-7 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 transition-all"
-                    title="حذف النشاط"
+                    title={tr('حذف النشاط', 'Delete Activity')}
                   >
                     ×
                   </button>
@@ -348,27 +381,27 @@ export function SelfCareScreen({
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                إضافة نشاط عناية ذاتية جديد
+                {tr('إضافة نشاط عناية ذاتية جديد', 'Add Self-Care Activity')}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddActivity(false)}
                 className="text-[#5B6472] hover:underline text-sm"
               >
-                إلغاء
+                {tr('إلغاء', 'Cancel')}
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                  عنوان النشاط
+                  {tr('عنوان النشاط', 'Activity Title')}
                 </label>
                 <input
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="مثال: جلسة قراءة هادئة"
+                  placeholder={tr('مثال: جلسة قراءة هادئة', 'e.g. Quiet reading session')}
                   className="w-full rounded-xl border border-[#CBD2DC] dark:border-[#38414E] bg-[#F7F8FA] dark:bg-[#12161A] px-3.5 py-2.5 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#26A69A] focus:outline-none"
                   autoFocus
                 />
@@ -376,7 +409,7 @@ export function SelfCareScreen({
 
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-2">
-                  رمز تعبيري (إيموجي)
+                  {tr('رمز تعبيري (إيموجي)', 'Icon (Emoji)')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {(gender === 'male'
@@ -399,7 +432,7 @@ export function SelfCareScreen({
 
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-2">
-                  الفئة
+                  {tr('الفئة', 'Category')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {SELF_CARE_CATEGORIES.map((cat) => (
@@ -413,7 +446,7 @@ export function SelfCareScreen({
                           : 'bg-[#F7F8FA] dark:bg-[#12161A] text-[#5B6472] dark:text-[#9BA4B2] border border-[#CBD2DC] dark:border-[#38414E]'
                       }`}
                     >
-                      {cat.label}
+                      {tr(cat.label, cat.enLabel)}
                     </button>
                   ))}
                 </div>
@@ -426,13 +459,13 @@ export function SelfCareScreen({
                 onClick={() => setShowAddActivity(false)}
                 className="px-4 py-2 rounded-xl text-xs font-medium text-[#5B6472]"
               >
-                تراجع
+                {tr('تراجع', 'Cancel')}
               </button>
               <button
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-[#26A69A] text-white text-xs font-semibold shadow-md hover:bg-[#208B80]"
               >
-                إضافة النشاط
+                {tr('إضافة النشاط', 'Add Activity')}
               </button>
             </div>
           </form>
@@ -445,7 +478,7 @@ export function SelfCareScreen({
           <div className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A]">
               <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                📚 سجل الأيام والامتنان السابق
+                {tr('📚 سجل الأيام والامتنان السابق', '📚 Past Gratitude & Journal History')}
               </h3>
               <button
                 type="button"
@@ -459,9 +492,11 @@ export function SelfCareScreen({
             <div className="flex-1 overflow-y-auto p-6 space-y-3">
               {journalHistory.length === 0 ? (
                 <div className="py-12 text-center text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-                  {gender === 'male'
-                    ? 'لا توجد مدخلات سابقة مسجلة بعد — ابدأ تدوين امتنانك اليوم 🌿'
-                    : 'لا توجد مدخلات سابقة مسجلة بعد — ابدئي تدوين امتنانك اليوم 🌸'}
+                  {isEn
+                    ? 'No past entries recorded yet — start writing your gratitude today 🌿'
+                    : gender === 'male'
+                      ? 'لا توجد مدخلات سابقة مسجلة بعد — ابدأ تدوين امتنانك اليوم 🌿'
+                      : 'لا توجد مدخلات سابقة مسجلة بعد — ابدئي تدوين امتنانك اليوم 🌸'}
                 </div>
               ) : (
                 journalHistory.map((entry) => {
@@ -475,7 +510,10 @@ export function SelfCareScreen({
                         <span className="font-mono text-xs font-bold text-[#26A69A]">
                           {entry.date}
                         </span>
-                        <span className="text-xl" title={gender === 'male' ? moodObj.maleLabel : moodObj.label}>
+                        <span
+                          className="text-xl"
+                          title={isEn ? moodObj.enLabel : gender === 'male' ? moodObj.maleLabel : moodObj.label}
+                        >
                           {moodObj.emoji}
                         </span>
                       </div>
@@ -495,13 +533,13 @@ export function SelfCareScreen({
               )}
             </div>
 
-            <div className="px-6 py-3 border-t border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A] text-right">
+            <div className={`px-6 py-3 border-t border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A] ${isEn ? 'text-left' : 'text-right'}`}>
               <button
                 type="button"
                 onClick={() => setShowHistory(false)}
                 className="px-4 py-2 rounded-xl bg-[#E6E8EC] dark:bg-[#262C34] text-xs font-medium text-[#181D24] dark:text-[#F1F4F8]"
               >
-                إغلاق
+                {tr('إغلاق', 'Close')}
               </button>
             </div>
           </div>

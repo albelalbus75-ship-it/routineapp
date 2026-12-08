@@ -26,6 +26,7 @@ import {
 import {
   HISN_AL_MUSLIM_CATEGORIES,
   HisnCategory,
+  getLocalizedHisnCategory,
   normalizeArabicText,
 } from '../data/hisnData';
 import { toDateKey } from '../data/defaults';
@@ -34,6 +35,7 @@ import {
   formatTimeArabic12h,
   useAdhkarReminders,
 } from '../hooks/useAdhkarReminders';
+import { useLanguage } from '../i18n/LanguageContext';
 import { triggerTasbeehSensoryFeedback } from '../utils/tasbeehFeedback';
 
 export interface HisnAlMuslimViewProps {
@@ -52,6 +54,7 @@ export function HisnAlMuslimView({
   genderTheme,
   embedded = false,
 }: HisnAlMuslimViewProps) {
+  const { lang, isEn, dir, tr } = useLanguage();
   const todayKey = toDateKey(new Date());
   const primary = genderTheme?.primaryColor ?? '#0D9488';
   const secondary = genderTheme?.secondaryColor ?? '#14B8A6';
@@ -249,13 +252,18 @@ export function HisnAlMuslimView({
     setSelectedCategoryId(catId);
   };
 
+  const localizedCategories = useMemo(
+    () => HISN_AL_MUSLIM_CATEGORIES.map((c) => getLocalizedHisnCategory(c, lang)),
+    [lang]
+  );
+
   // Resolve favorite items along with their parent category for quick-access display
   const favoriteEntries = useMemo(() => {
     const itemMap = new Map<
       string,
       { item: HisnCategory['items'][number]; category: HisnCategory }
     >();
-    for (const cat of HISN_AL_MUSLIM_CATEGORIES) {
+    for (const cat of localizedCategories) {
       for (const item of cat.items) {
         itemMap.set(item.id, { item, category: cat });
       }
@@ -266,7 +274,7 @@ export function HisnAlMuslimView({
         (entry): entry is { item: HisnCategory['items'][number]; category: HisnCategory } =>
           Boolean(entry)
       );
-  }, [favorites]);
+  }, [favorites, localizedCategories]);
 
   // Compute completion stats across all Hisn categories
   const stats = useMemo(() => {
@@ -297,38 +305,43 @@ export function HisnAlMuslimView({
   const filteredCategories = useMemo(() => {
     const normalizedQuery = normalizeArabicText(searchQuery);
 
-    return HISN_AL_MUSLIM_CATEGORIES.map((cat) => {
-      if (
-        selectedCategoryId !== 'all' &&
-        selectedCategoryId !== 'favorites' &&
-        cat.id !== selectedCategoryId
-      ) {
-        return null;
-      }
-
-      const categoryTitleMatches =
-        normalizedQuery.length > 0 && normalizeArabicText(cat.title).includes(normalizedQuery);
-
-      const matchedItems = cat.items.filter((item) => {
-        if (selectedCategoryId === 'favorites' && !favorites.includes(item.id)) {
-          return false;
+    return localizedCategories
+      .map((cat) => {
+        if (
+          selectedCategoryId !== 'all' &&
+          selectedCategoryId !== 'favorites' &&
+          cat.id !== selectedCategoryId
+        ) {
+          return null;
         }
-        if (!normalizedQuery) return true;
-        if (categoryTitleMatches) return true;
-        return (
-          normalizeArabicText(item.text).includes(normalizedQuery) ||
-          (item.virtue ? normalizeArabicText(item.virtue).includes(normalizedQuery) : false) ||
-          (item.source ? normalizeArabicText(item.source).includes(normalizedQuery) : false)
-        );
-      });
 
-      if (matchedItems.length === 0) return null;
-      return {
-        ...cat,
-        items: matchedItems,
-      };
-    }).filter(Boolean) as HisnCategory[];
-  }, [searchQuery, selectedCategoryId, favorites]);
+        const rawCat = HISN_AL_MUSLIM_CATEGORIES.find((c) => c.id === cat.id);
+        const categoryTitleMatches =
+          normalizedQuery.length > 0 &&
+          (normalizeArabicText(cat.title).includes(normalizedQuery) ||
+            (rawCat ? normalizeArabicText(rawCat.title).includes(normalizedQuery) : false));
+
+        const matchedItems = cat.items.filter((item) => {
+          if (selectedCategoryId === 'favorites' && !favorites.includes(item.id)) {
+            return false;
+          }
+          if (!normalizedQuery) return true;
+          if (categoryTitleMatches) return true;
+          return (
+            normalizeArabicText(item.text).includes(normalizedQuery) ||
+            (item.virtue ? normalizeArabicText(item.virtue).includes(normalizedQuery) : false) ||
+            (item.source ? normalizeArabicText(item.source).includes(normalizedQuery) : false)
+          );
+        });
+
+        if (matchedItems.length === 0) return null;
+        return {
+          ...cat,
+          items: matchedItems,
+        };
+      })
+      .filter(Boolean) as HisnCategory[];
+  }, [searchQuery, selectedCategoryId, favorites, localizedCategories]);
 
   const totalMatchesCount = useMemo(
     () => filteredCategories.reduce((acc, c) => acc + c.items.length, 0),
@@ -336,7 +349,7 @@ export function HisnAlMuslimView({
   );
 
   return (
-    <div dir="rtl" className={embedded ? 'space-y-5' : 'space-y-5 max-w-4xl mx-auto pb-20'}>
+    <div dir={dir} className={embedded ? 'space-y-5' : 'space-y-5 max-w-4xl mx-auto pb-20'}>
       {/* Standalone Hero Banner (shown when opened as a sub-section under Spiritual tab) */}
       {!embedded && (
         <section
@@ -349,20 +362,23 @@ export function HisnAlMuslimView({
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90">
                 <BookOpen className="h-4 w-4" />
-                <span>من أذكار الكتاب والسنة</span>
+                <span>{tr('من أذكار الكتاب والسنة', 'From the Quran & Sunnah')}</span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                حصن المسلم 🛡️
+                {tr('حصن المسلم 🛡️', 'Hisn Al-Muslim 🛡️')}
               </h1>
               <p className="text-xs sm:text-sm text-white/90">
-                موسوعة شاملة لأذكار المسلم اليومية مع عداد تسبيح مدمج لكل ذكر وحفظ تلقائي للتقدم.
+                {tr(
+                  'موسوعة شاملة لأذكار المسلم اليومية مع عداد تسبيح مدمج لكل ذكر وحفظ تلقائي للتقدم.',
+                  'Comprehensive daily supplications with a built-in tasbeeh counter and automatic progress saving.'
+                )}
               </p>
             </div>
             <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-2 text-center shrink-0">
               <p className="font-mono text-lg font-bold tabular-nums leading-tight">
                 {stats.completedItems}/{stats.totalItems}
               </p>
-              <p className="text-[10px] text-white/85">إنجاز اليوم</p>
+              <p className="text-[10px] text-white/85">{tr('إنجاز اليوم', "Today's Done")}</p>
             </div>
           </div>
         </section>
@@ -397,12 +413,12 @@ export function HisnAlMuslimView({
               }}
               className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              قراءة الأذكار الآن
+              {tr('قراءة الأذكار الآن', 'Read Adhkar Now')}
             </button>
             <button
               type="button"
               onClick={reminders.dismissAlert}
-              aria-label="إغلاق التنبيه"
+              aria-label={tr('إغلاق التنبيه', 'Dismiss alert')}
               className="flex h-9 w-9 items-center justify-center rounded-xl text-teal-700 dark:text-teal-300 hover:bg-teal-500/15 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -419,16 +435,27 @@ export function HisnAlMuslimView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث في أذكار حصن المسلم (مثال: الكرسي، النوم، السفر، الكرب)..."
-              className="w-full h-11 pr-10 pl-9 rounded-2xl bg-[#F7F8FA] dark:bg-[#111418] border border-[#E2E6EC] dark:border-[#2A313C] text-xs sm:text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8A94A6] focus:outline-hidden focus:border-teal-500 transition-colors"
+              placeholder={tr(
+                'ابحث في أذكار حصن المسلم (مثال: الكرسي، النوم، السفر، الكرب)...',
+                'Search Hisn Al-Muslim adhkar (e.g., Kursi, Sleep, Travel)...'
+              )}
+              className={`w-full h-11 ${
+                isEn ? 'pl-10 pr-9' : 'pr-10 pl-9'
+              } rounded-2xl bg-[#F7F8FA] dark:bg-[#111418] border border-[#E2E6EC] dark:border-[#2A313C] text-xs sm:text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8A94A6] focus:outline-hidden focus:border-teal-500 transition-colors`}
             />
-            <Search className="w-4 h-4 text-[#7C8696] absolute top-3.5 right-3.5 pointer-events-none" />
+            <Search
+              className={`w-4 h-4 text-[#7C8696] absolute top-3.5 ${
+                isEn ? 'left-3.5' : 'right-3.5'
+              } pointer-events-none`}
+            />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="مسح البحث"
-                className="absolute top-2.5 left-2.5 flex h-6 w-6 items-center justify-center rounded-lg text-[#7C8696] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                aria-label={tr('مسح البحث', 'Clear search')}
+                className={`absolute top-2.5 ${
+                  isEn ? 'right-2.5' : 'left-2.5'
+                } flex h-6 w-6 items-center justify-center rounded-lg text-[#7C8696] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer`}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -451,7 +478,7 @@ export function HisnAlMuslimView({
               ) : (
                 <Bell className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               )}
-              <span>التنبيهات</span>
+              <span>{tr('التنبيهات', 'Reminders')}</span>
               {reminders.activeRemindersCount > 0 && (
                 <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-teal-600 px-1.5 font-mono text-[10px] font-bold text-white">
                   {reminders.activeRemindersCount}
@@ -481,7 +508,7 @@ export function HisnAlMuslimView({
                     : 'none'
                 }
               />
-              <span>المفضلة</span>
+              <span>{tr('المفضلة', 'Favorites')}</span>
               {favoriteEntries.length > 0 && (
                 <span
                   className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-bold tabular-nums ${
@@ -501,18 +528,22 @@ export function HisnAlMuslimView({
               className="h-11 px-3.5 rounded-2xl border border-[#E2E6EC] dark:border-[#2A313C] bg-[#F7F8FA] dark:bg-[#111418] text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] hover:border-teal-500/60 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Compass className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>{showQuickIndex ? 'إخفاء الفهرس' : 'فهرس سريع'}</span>
+              <span>
+                {showQuickIndex
+                  ? tr('إخفاء الفهرس', 'Hide Index')
+                  : tr('فهرس سريع', 'Quick Index')}
+              </span>
             </button>
 
             {stats.todayTotalTasbeeh > 0 && (
               <button
                 type="button"
                 onClick={handleResetTodayAll}
-                title="تصفير عداد اليوم"
+                title={tr('تصفير عداد اليوم', "Reset today's counter")}
                 className="h-11 px-3 rounded-2xl border border-[#E2E6EC] dark:border-[#2A313C] bg-[#F7F8FA] dark:bg-[#111418] text-xs font-bold text-[#5B6472] dark:text-[#9BA4B2] hover:text-rose-500 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">تصفير اليوم</span>
+                <span className="hidden sm:inline">{tr('تصفير اليوم', 'Reset Today')}</span>
               </button>
             )}
           </div>
@@ -523,12 +554,12 @@ export function HisnAlMuslimView({
           <div className="flex items-center gap-2 text-[#5B6472] dark:text-[#9BA4B2]">
             <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>
-              المعروض:{' '}
+              {tr('المعروض:', 'Showing:')}{' '}
               <strong className="text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
                 {totalMatchesCount}
               </strong>{' '}
-              ذكر
-              {selectedCategoryId !== 'all' && ' (مصفّى)'}
+              {tr('ذكر', 'adhkar')}
+              {selectedCategoryId !== 'all' && tr(' (مصفّى)', ' (filtered)')}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -536,19 +567,21 @@ export function HisnAlMuslimView({
               <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-semibold">
                 <Clock className="w-3.5 h-3.5" />
                 <span>
-                  القادم: {reminders.nextReminderInfo.label} (
+                  {tr('القادم:', 'Next:')} {reminders.nextReminderInfo.label} (
                   {reminders.nextReminderInfo.formattedTime})
                 </span>
               </span>
             )}
             <span className="text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-              تسبيحات اليوم:{' '}
+              {tr('تسبيحات اليوم:', "Today's Tasbeeh:")}{' '}
               <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8]">
                 {stats.todayTotalTasbeeh}
               </strong>
             </span>
             <span className="font-mono text-xs font-bold text-teal-600 dark:text-teal-400 tabular-nums">
-              أنجزت {stats.completedItems} من {stats.totalItems}
+              {isEn
+                ? `${stats.completedItems} of ${stats.totalItems} done`
+                : `أنجزت ${stats.completedItems} من ${stats.totalItems}`}
             </span>
           </div>
         </div>
@@ -557,7 +590,10 @@ export function HisnAlMuslimView({
       {/* Daily Adhkar Notification Reminders Scheduler Panel */}
       {showRemindersPanel && (
         <section
-          aria-label="جدولة التنبيهات اليومية لأذكار الصباح والمساء"
+          aria-label={tr(
+            'جدولة التنبيهات اليومية لأذكار الصباح والمساء',
+            'Schedule daily morning & evening adhkar reminders'
+          )}
           className="rounded-3xl bg-white dark:bg-[#171B20] border border-teal-500/35 p-4 sm:p-5 space-y-4 shadow-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EEF0F3] dark:border-[#242A33]">
@@ -567,10 +603,13 @@ export function HisnAlMuslimView({
               </span>
               <div>
                 <h2 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  جدولة تنبيهات أذكار الصباح والمساء
+                  {tr('جدولة تنبيهات أذكار الصباح والمساء', 'Morning & Evening Adhkar Reminders')}
                 </h2>
                 <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                  حدد الأوقات المناسبة لتصلك رسالة تذكير يومية بقراءة أذكارك.
+                  {tr(
+                    'حدد الأوقات المناسبة لتصلك رسالة تذكير يومية بقراءة أذكارك.',
+                    'Set your preferred times to receive daily reminders for your adhkar.'
+                  )}
                 </p>
               </div>
             </div>
@@ -593,7 +632,11 @@ export function HisnAlMuslimView({
               ) : (
                 <VolumeX className="w-3.5 h-3.5" />
               )}
-              <span>{reminders.settings.soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}</span>
+              <span>
+                {reminders.settings.soundEnabled
+                  ? tr('الصوت مفعّل', 'Sound On')
+                  : tr('الصوت مكتوم', 'Sound Muted')}
+              </span>
             </button>
           </div>
 
@@ -602,10 +645,19 @@ export function HisnAlMuslimView({
             <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#111418] border border-[#E6E8EC] dark:border-[#262C34] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
                 {reminders.permission === 'denied'
-                  ? 'إشعارات المتصفح محظورة في الإعدادات — ستستمر التنبيهات المرئية والصوتية داخل التطبيق بالعمل تلقائياً.'
+                  ? tr(
+                      'إشعارات المتصفح محظورة في الإعدادات — ستستمر التنبيهات المرئية والصوتية داخل التطبيق بالعمل تلقائياً.',
+                      'Browser notifications are blocked — visual & sound alerts inside the app will continue working automatically.'
+                    )
                   : reminders.permission === 'unsupported'
-                    ? 'ستصلك التنبيهات المرئية والصوتية مباشرة داخل التطبيق في أوقاتها المحددة.'
-                    : 'فعّل إشعارات المتصفح لتصلك التنبيهات حتى أثناء تصفحك لتبويب آخر.'}
+                    ? tr(
+                        'ستصلك التنبيهات المرئية والصوتية مباشرة داخل التطبيق في أوقاتها المحددة.',
+                        'You will receive visual & sound alerts directly inside the app at your scheduled times.'
+                      )
+                    : tr(
+                        'فعّل إشعارات المتصفح لتصلك التنبيهات حتى أثناء تصفحك لتبويب آخر.',
+                        'Enable browser notifications to get alerts even while browsing another tab.'
+                      )}
               </p>
               {reminders.permission === 'default' && (
                 <button
@@ -613,7 +665,7 @@ export function HisnAlMuslimView({
                   onClick={reminders.requestNotificationPermission}
                   className="shrink-0 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  تفعيل إشعارات المتصفح
+                  {tr('تفعيل إشعارات المتصفح', 'Enable Browser Notifications')}
                 </button>
               )}
             </div>
@@ -636,12 +688,15 @@ export function HisnAlMuslimView({
                   </span>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                      أذكار الصباح
+                      {tr('أذكار الصباح', 'Morning Adhkar')}
                     </p>
                     <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
                       {reminders.settings.morningEnabled
-                        ? `مجدول يومياً • ${formatTimeArabic12h(reminders.settings.morningTime)}`
-                        : 'غير مفعّل'}
+                        ? `${tr('مجدول يومياً', 'Scheduled daily')} • ${formatTimeArabic12h(
+                            reminders.settings.morningTime,
+                            lang
+                          )}`
+                        : tr('غير مفعّل', 'Disabled')}
                     </p>
                   </div>
                 </div>
@@ -650,7 +705,7 @@ export function HisnAlMuslimView({
                   type="button"
                   role="switch"
                   aria-checked={reminders.settings.morningEnabled}
-                  aria-label="تفعيل تنبيه أذكار الصباح"
+                  aria-label={tr('تفعيل تنبيه أذكار الصباح', 'Toggle morning adhkar reminder')}
                   onClick={() => {
                     const nextEnabled = !reminders.settings.morningEnabled;
                     reminders.updateSettings({ morningEnabled: nextEnabled });
@@ -666,7 +721,13 @@ export function HisnAlMuslimView({
                 >
                   <span
                     className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                      reminders.settings.morningEnabled ? '-translate-x-1' : '-translate-x-6'
+                      isEn
+                        ? reminders.settings.morningEnabled
+                          ? 'translate-x-6'
+                          : 'translate-x-1'
+                        : reminders.settings.morningEnabled
+                          ? '-translate-x-1'
+                          : '-translate-x-6'
                     }`}
                   />
                 </button>
@@ -680,7 +741,7 @@ export function HisnAlMuslimView({
                     onChange={(e) =>
                       reminders.updateSettings({ morningTime: e.target.value })
                     }
-                    aria-label="وقت تنبيه أذكار الصباح"
+                    aria-label={tr('وقت تنبيه أذكار الصباح', 'Morning adhkar reminder time')}
                     className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#171B20] border border-[#DCE0E6] dark:border-[#2F3742] font-mono text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -689,7 +750,7 @@ export function HisnAlMuslimView({
                   onClick={() => reminders.triggerReminder('morning', true)}
                   className="h-10 px-3 rounded-xl bg-white dark:bg-[#171B20] border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] hover:border-amber-500 transition-colors cursor-pointer"
                 >
-                  تجربة
+                  {tr('تجربة', 'Test')}
                 </button>
               </div>
             </div>
@@ -709,12 +770,15 @@ export function HisnAlMuslimView({
                   </span>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                      أذكار المساء
+                      {tr('أذكار المساء', 'Evening Adhkar')}
                     </p>
                     <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
                       {reminders.settings.eveningEnabled
-                        ? `مجدول يومياً • ${formatTimeArabic12h(reminders.settings.eveningTime)}`
-                        : 'غير مفعّل'}
+                        ? `${tr('مجدول يومياً', 'Scheduled daily')} • ${formatTimeArabic12h(
+                            reminders.settings.eveningTime,
+                            lang
+                          )}`
+                        : tr('غير مفعّل', 'Disabled')}
                     </p>
                   </div>
                 </div>
@@ -723,7 +787,7 @@ export function HisnAlMuslimView({
                   type="button"
                   role="switch"
                   aria-checked={reminders.settings.eveningEnabled}
-                  aria-label="تفعيل تنبيه أذكار المساء"
+                  aria-label={tr('تفعيل تنبيه أذكار المساء', 'Toggle evening adhkar reminder')}
                   onClick={() => {
                     const nextEnabled = !reminders.settings.eveningEnabled;
                     reminders.updateSettings({ eveningEnabled: nextEnabled });
@@ -739,7 +803,13 @@ export function HisnAlMuslimView({
                 >
                   <span
                     className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                      reminders.settings.eveningEnabled ? '-translate-x-1' : '-translate-x-6'
+                      isEn
+                        ? reminders.settings.eveningEnabled
+                          ? 'translate-x-6'
+                          : 'translate-x-1'
+                        : reminders.settings.eveningEnabled
+                          ? '-translate-x-1'
+                          : '-translate-x-6'
                     }`}
                   />
                 </button>
@@ -753,7 +823,7 @@ export function HisnAlMuslimView({
                     onChange={(e) =>
                       reminders.updateSettings({ eveningTime: e.target.value })
                     }
-                    aria-label="وقت تنبيه أذكار المساء"
+                    aria-label={tr('وقت تنبيه أذكار المساء', 'Evening adhkar reminder time')}
                     className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#171B20] border border-[#DCE0E6] dark:border-[#2F3742] font-mono text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
@@ -762,7 +832,7 @@ export function HisnAlMuslimView({
                   onClick={() => reminders.triggerReminder('evening', true)}
                   className="h-10 px-3 rounded-xl bg-white dark:bg-[#171B20] border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] hover:border-indigo-500 transition-colors cursor-pointer"
                 >
-                  تجربة
+                  {tr('تجربة', 'Test')}
                 </button>
               </div>
             </div>
@@ -774,8 +844,9 @@ export function HisnAlMuslimView({
               <span className="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <span>
-                  التنبيه القادم: {reminders.nextReminderInfo.label} الساعة{' '}
-                  {reminders.nextReminderInfo.formattedTime}
+                  {isEn
+                    ? `Next alert: ${reminders.nextReminderInfo.label} at ${reminders.nextReminderInfo.formattedTime}`
+                    : `التنبيه القادم: ${reminders.nextReminderInfo.label} الساعة ${reminders.nextReminderInfo.formattedTime}`}
                 </span>
               </span>
               <span className="font-mono font-bold text-teal-700 dark:text-teal-300">
@@ -789,13 +860,16 @@ export function HisnAlMuslimView({
       {/* Quick-Access Navigation List (Categorized Index) */}
       {showQuickIndex && (
         <nav
-          aria-label="فهرس الوصول السريع لأبواب حصن المسلم"
+          aria-label={tr(
+            'فهرس الوصول السريع لأبواب حصن المسلم',
+            'Quick access index for Hisn Al-Muslim chapters'
+          )}
           className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 space-y-3 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] flex items-center gap-1.5">
               <Compass className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>الوصول السريع للأبواب</span>
+              <span>{tr('الوصول السريع للأبواب', 'Quick Chapter Access')}</span>
             </h2>
             <div className="flex items-center gap-1.5">
               <button
@@ -807,7 +881,7 @@ export function HisnAlMuslimView({
                     : 'bg-[#F3F5F8] dark:bg-[#111418] text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-white'
                 }`}
               >
-                الكل ({stats.totalItems})
+                {tr('الكل', 'All')} ({stats.totalItems})
               </button>
               <button
                 type="button"
@@ -826,14 +900,16 @@ export function HisnAlMuslimView({
                       : 'none'
                   }
                 />
-                <span>المفضلة ({favoriteEntries.length})</span>
+                <span>
+                  {tr('المفضلة', 'Favorites')} ({favoriteEntries.length})
+                </span>
               </button>
             </div>
           </div>
 
           {/* Grid of Quick-Access Category Items */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-            {HISN_AL_MUSLIM_CATEGORIES.map((cat) => {
+            {localizedCategories.map((cat) => {
               const isSelected = selectedCategoryId === cat.id;
               const catStat = stats.perCategory[cat.id];
               const isAllDone = catStat && catStat.done === catStat.total && catStat.total > 0;
@@ -843,7 +919,9 @@ export function HisnAlMuslimView({
                   key={cat.id}
                   type="button"
                   onClick={() => handleQuickJump(cat.id)}
-                  className={`flex flex-col items-start justify-between gap-1.5 rounded-2xl border p-2.5 text-right transition-all cursor-pointer ${
+                  className={`flex flex-col items-start justify-between gap-1.5 rounded-2xl border p-2.5 ${
+                    isEn ? 'text-left' : 'text-right'
+                  } transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 shadow-xs'
                       : 'bg-[#F8F9FB] dark:bg-[#12161B] border-[#E6E8EC] dark:border-[#262C34] hover:border-teal-500/50'
@@ -874,7 +952,7 @@ export function HisnAlMuslimView({
       {/* Dedicated Quick-Access Favorite Adhkar Strip */}
       {favoriteEntries.length > 0 && selectedCategoryId !== 'favorites' && !searchQuery.trim() && (
         <section
-          aria-label="قائمة الوصول السريع للأذكار المفضلة"
+          aria-label={tr('قائمة الوصول السريع للأذكار المفضلة', 'Favorite adhkar quick access')}
           className="rounded-3xl bg-white dark:bg-[#171B20] border border-rose-500/30 p-4 space-y-3 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
@@ -884,13 +962,13 @@ export function HisnAlMuslimView({
               </span>
               <div>
                 <h2 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] flex items-center gap-1.5">
-                  <span>الأذكار المفضلة</span>
+                  <span>{tr('الأذكار المفضلة', 'Favorite Adhkar')}</span>
                   <span className="font-mono text-[11px] font-bold text-rose-500 tabular-nums">
                     ({favoriteEntries.length})
                   </span>
                 </h2>
                 <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                  وصول سريع لأذكارك المحفوظة بالقلب
+                  {tr('وصول سريع لأذكارك المحفوظة بالقلب', 'Quick access to your saved adhkar')}
                 </p>
               </div>
             </div>
@@ -899,7 +977,7 @@ export function HisnAlMuslimView({
               onClick={() => setSelectedCategoryId('favorites')}
               className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition-colors cursor-pointer"
             >
-              عرض القائمة كاملة
+              {tr('عرض القائمة كاملة', 'View All')}
             </button>
           </div>
 
@@ -917,13 +995,18 @@ export function HisnAlMuslimView({
                   <button
                     type="button"
                     onClick={() => handleJumpToFavorite(item.id)}
-                    className="flex-1 min-w-0 text-right flex items-start gap-2 cursor-pointer"
+                    className={`flex-1 min-w-0 ${
+                      isEn ? 'text-left' : 'text-right'
+                    } flex items-start gap-2 cursor-pointer`}
                   >
                     <span className="text-base leading-none mt-0.5 shrink-0">
                       {category.emoji}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] line-clamp-1 font-['Amiri_Quran',_'Amiri',_serif]">
+                      <p
+                        dir="rtl"
+                        className="text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] line-clamp-1 font-['Amiri_Quran',_'Amiri',_serif] text-right"
+                      >
                         {item.text}
                       </p>
                       <p className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2] mt-0.5 flex items-center gap-1.5">
@@ -943,8 +1026,8 @@ export function HisnAlMuslimView({
                   <button
                     type="button"
                     onClick={() => toggleFavorite(item.id)}
-                    aria-label="إزالة من المفضلة"
-                    title="إزالة من المفضلة"
+                    aria-label={tr('إزالة من المفضلة', 'Remove from favorites')}
+                    title={tr('إزالة من المفضلة', 'Remove from favorites')}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer"
                   >
                     <Heart className="w-3.5 h-3.5 fill-current" />
@@ -965,8 +1048,10 @@ export function HisnAlMuslimView({
             )}
             <span>
               {selectedCategoryId === 'favorites'
-                ? `قائمة الأذكار المفضلة (${favoriteEntries.length})`
-                : `عرض باب: ${HISN_AL_MUSLIM_CATEGORIES.find((c) => c.id === selectedCategoryId)?.title ?? ''}`}
+                ? `${tr('قائمة الأذكار المفضلة', 'Favorite Adhkar')} (${favoriteEntries.length})`
+                : `${tr('عرض باب:', 'Chapter:')} ${
+                    localizedCategories.find((c) => c.id === selectedCategoryId)?.title ?? ''
+                  }`}
             </span>
           </span>
           <button
@@ -974,7 +1059,7 @@ export function HisnAlMuslimView({
             onClick={() => setSelectedCategoryId('all')}
             className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
           >
-            عرض جميع الأبواب
+            {tr('عرض جميع الأبواب', 'Show All Chapters')}
           </button>
         </div>
       )}
@@ -989,13 +1074,19 @@ export function HisnAlMuslimView({
           )}
           <p className="text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
             {selectedCategoryId === 'favorites'
-              ? 'قائمة الأذكار المفضلة فارغة حالياً'
-              : 'لم يتم العثور على أذكار مطابقة لبحثك'}
+              ? tr('قائمة الأذكار المفضلة فارغة حالياً', 'Your favorites list is currently empty')
+              : tr('لم يتم العثور على أذكار مطابقة لبحثك', 'No matching adhkar found')}
           </p>
           <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
             {selectedCategoryId === 'favorites'
-              ? 'اضغط على أيقونة القلب بجانب أي ذكر لحفظه هنا والوصول السريع إليه.'
-              : 'جرّب البحث بكلمة أخرى أو تصفح أبواب حصن المسلم من الفهرس السريع.'}
+              ? tr(
+                  'اضغط على أيقونة القلب بجانب أي ذكر لحفظه هنا والوصول السريع إليه.',
+                  'Tap the heart icon next to any dhikr to save it here for quick access.'
+                )
+              : tr(
+                  'جرّب البحث بكلمة أخرى أو تصفح أبواب حصن المسلم من الفهرس السريع.',
+                  'Try searching another keyword or browse chapters from the quick index.'
+                )}
           </p>
           {(searchQuery || selectedCategoryId !== 'all') && (
             <button
@@ -1006,7 +1097,7 @@ export function HisnAlMuslimView({
               }}
               className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold cursor-pointer"
             >
-              عرض كل الأذكار
+              {tr('عرض كل الأذكار', 'Show All Adhkar')}
             </button>
           )}
         </div>
@@ -1036,7 +1127,7 @@ export function HisnAlMuslimView({
                         {cat.title}
                       </h3>
                       <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-                        {cat.items.length} أذكار
+                        {cat.items.length} {tr('أذكار', 'adhkar')}
                       </p>
                     </div>
                   </div>
@@ -1097,6 +1188,7 @@ export function HisnAlMuslimView({
                         <div className="p-5 sm:p-6">
                           <div className="flex items-start justify-between gap-3">
                             <p
+                              dir="rtl"
                               onClick={() => handleIncrement(item.id, item.count, false)}
                               className="flex-1 text-base sm:text-lg leading-[2.1] text-[#181D24] dark:text-[#F1F4F8] font-medium text-right font-['Amiri_Quran',_'Amiri',_serif] select-text cursor-pointer"
                             >
@@ -1110,10 +1202,14 @@ export function HisnAlMuslimView({
                               aria-pressed={isFavorite}
                               aria-label={
                                 isFavorite
-                                  ? 'إزالة الذكر من المفضلة'
-                                  : 'حفظ الذكر في المفضلة'
+                                  ? tr('إزالة الذكر من المفضلة', 'Remove dhikr from favorites')
+                                  : tr('حفظ الذكر في المفضلة', 'Save dhikr to favorites')
                               }
-                              title={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+                              title={
+                                isFavorite
+                                  ? tr('إزالة من المفضلة', 'Remove from favorites')
+                                  : tr('إضافة إلى المفضلة', 'Add to favorites')
+                              }
                               className={`mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border transition-all duration-150 active:scale-90 cursor-pointer ${
                                 isHeartPulsing ? 'scale-115' : 'scale-100'
                               } ${
@@ -1131,7 +1227,7 @@ export function HisnAlMuslimView({
 
                           {/* Compact preview of virtue/source when collapsed */}
                           {!isExpanded && (item.virtue || item.source) && (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            <div dir="rtl" className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                               {item.virtue && (
                                 <p className="text-teal-700 dark:text-teal-400 font-medium line-clamp-1">
                                   ✨ {item.virtue}
@@ -1183,7 +1279,7 @@ export function HisnAlMuslimView({
                                     : 'bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:bg-teal-500/20'
                                 }`}
                               >
-                                <span>📿 عداد التسبيح</span>
+                                <span>{tr('📿 عداد التسبيح', '📿 Tasbeeh Counter')}</span>
                                 {isExpanded ? (
                                   <ChevronUp className="h-3.5 w-3.5" />
                                 ) : (
@@ -1197,8 +1293,8 @@ export function HisnAlMuslimView({
                               <button
                                 type="button"
                                 onClick={() => handleCopy(item.id, item.text)}
-                                aria-label="نسخ الذكر"
-                                title="نسخ الذكر"
+                                aria-label={tr('نسخ الذكر', 'Copy dhikr')}
+                                title={tr('نسخ الذكر', 'Copy dhikr')}
                                 className="flex h-9 w-9 items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] dark:text-[#9BA4B2] dark:hover:bg-[#232931] transition-colors cursor-pointer"
                               >
                                 {isCopied ? (
@@ -1212,8 +1308,8 @@ export function HisnAlMuslimView({
                                 <button
                                   type="button"
                                   onClick={() => handleResetItem(item.id)}
-                                  aria-label="إعادة العد"
-                                  title="إعادة العد"
+                                  aria-label={tr('إعادة العد', 'Reset count')}
+                                  title={tr('إعادة العد', 'Reset count')}
                                   className="flex h-9 w-9 items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] dark:text-[#9BA4B2] dark:hover:bg-[#232931] transition-colors cursor-pointer"
                                 >
                                   <RefreshCw className="h-4 w-4" />
@@ -1240,16 +1336,17 @@ export function HisnAlMuslimView({
                             {(item.virtue || item.source) && (
                               <div className="rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 space-y-1.5">
                                 <p className="text-xs font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                                  تفاصيل الذكر وفضله
+                                  {tr('تفاصيل الذكر وفضله', 'Virtue & Source')}
                                 </p>
                                 {item.virtue && (
-                                  <p className="text-xs sm:text-sm text-teal-700 dark:text-teal-400 leading-relaxed">
+                                  <p dir="rtl" className="text-xs sm:text-sm text-teal-700 dark:text-teal-400 leading-relaxed text-right">
                                     ✨ {item.virtue}
                                   </p>
                                 )}
                                 {item.source && (
-                                  <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                                    المصدر: <span className="font-semibold">{item.source}</span>
+                                  <p dir="rtl" className="text-xs text-[#5B6472] dark:text-[#9BA4B2] text-right">
+                                    {tr('المصدر:', 'Source:')}{' '}
+                                    <span className="font-semibold">{item.source}</span>
                                   </p>
                                 )}
                               </div>
@@ -1259,11 +1356,11 @@ export function HisnAlMuslimView({
                             <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-5 flex flex-col items-center space-y-4">
                               <div className="w-full flex items-center justify-between gap-2 text-xs">
                                 <span className="font-display font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                                  عداد التسبيح التفاعلي 📿
+                                  {tr('عداد التسبيح التفاعلي 📿', 'Interactive Tasbeeh Counter 📿')}
                                 </span>
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                                   <Check className="h-3.5 w-3.5" />
-                                  <span>التقدم محفوظ تلقائياً</span>
+                                  <span>{tr('التقدم محفوظ تلقائياً', 'Auto-saved')}</span>
                                 </span>
                               </div>
 
@@ -1274,8 +1371,8 @@ export function HisnAlMuslimView({
                                   type="button"
                                   onClick={() => handleDecrement(item.id)}
                                   disabled={current === 0}
-                                  aria-label="إنقاص التسبيح بواحد"
-                                  title="تراجع خطوة (-1)"
+                                  aria-label={tr('إنقاص التسبيح بواحد', 'Decrease tasbeeh by 1')}
+                                  title={tr('تراجع خطوة (-1)', 'Step back (-1)')}
                                   className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#11151A] text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-white disabled:opacity-35 transition-all active:scale-95 cursor-pointer"
                                 >
                                   <Minus className="h-5 w-5" />
@@ -1285,7 +1382,7 @@ export function HisnAlMuslimView({
                                 <button
                                   type="button"
                                   onClick={() => handleIncrement(item.id, item.count, true)}
-                                  aria-label="تسبيح +1"
+                                  aria-label={tr('تسبيح +1', 'Tasbeeh +1')}
                                   className={`relative flex h-36 w-36 items-center justify-center rounded-full select-none transition-transform duration-150 active:scale-95 cursor-pointer focus:outline-none ${
                                     isPulsing ? 'scale-105' : 'scale-100'
                                   }`}
@@ -1328,14 +1425,16 @@ export function HisnAlMuslimView({
                                       {current}
                                     </span>
                                     <span className="mt-1 text-[11px] font-bold text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-                                      {target > 0 ? `من ${target}` : 'تسبيح مفتوح'}
+                                      {target > 0
+                                        ? tr(`من ${target}`, `of ${target}`)
+                                        : tr('تسبيح مفتوح', 'Open Tasbeeh')}
                                     </span>
                                     <span className="mt-0.5 text-[10px] font-semibold text-teal-600 dark:text-teal-400">
                                       {isDone
-                                        ? 'مكتمل ✓ (+ للمزيد)'
+                                        ? tr('مكتمل ✓ (+ للمزيد)', 'Done ✓ (+ more)')
                                         : target > 0
-                                          ? `المتبقي ${remaining}`
-                                          : 'اضغط للتسبيح'}
+                                          ? tr(`المتبقي ${remaining}`, `${remaining} left`)
+                                          : tr('اضغط للتسبيح', 'Tap to count')}
                                     </span>
                                   </div>
                                 </button>
@@ -1345,8 +1444,8 @@ export function HisnAlMuslimView({
                                   type="button"
                                   onClick={() => handleResetItem(item.id)}
                                   disabled={current === 0}
-                                  aria-label="تصفير عداد هذا الذكر"
-                                  title="تصفير العداد"
+                                  aria-label={tr('تصفير عداد هذا الذكر', 'Reset dhikr counter')}
+                                  title={tr('تصفير العداد', 'Reset counter')}
                                   className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#11151A] text-[#5B6472] dark:text-[#9BA4B2] hover:text-rose-500 disabled:opacity-35 transition-all active:scale-95 cursor-pointer"
                                 >
                                   <RotateCcw className="h-4 w-4" />
@@ -1357,7 +1456,7 @@ export function HisnAlMuslimView({
                               <div className="w-full space-y-2 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33]">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#5B6472] dark:text-[#9BA4B2]">
-                                    هدف التكرار:
+                                    {tr('هدف التكرار:', 'Target Count:')}
                                   </span>
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {targetPresets.map((preset) => {
@@ -1374,9 +1473,9 @@ export function HisnAlMuslimView({
                                           }`}
                                         >
                                           {preset === 0
-                                            ? 'مفتوح ∞'
+                                            ? tr('مفتوح ∞', 'Open ∞')
                                             : preset === item.count
-                                              ? `السنة (${preset})`
+                                              ? `${tr('السنة', 'Sunnah')} (${preset})`
                                               : preset}
                                         </button>
                                       );
@@ -1388,7 +1487,7 @@ export function HisnAlMuslimView({
                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                   <div className="rounded-xl bg-[#F7F8FA] dark:bg-[#12161B] px-3 py-2 flex items-center justify-between text-xs">
                                     <span className="text-[#5B6472] dark:text-[#9BA4B2]">
-                                      تكرار اليوم
+                                      {tr('تكرار اليوم', "Today's Count")}
                                     </span>
                                     <span className="font-mono font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
                                       {current}
@@ -1396,7 +1495,7 @@ export function HisnAlMuslimView({
                                   </div>
                                   <div className="rounded-xl bg-[#F7F8FA] dark:bg-[#12161B] px-3 py-2 flex items-center justify-between text-xs">
                                     <span className="text-[#5B6472] dark:text-[#9BA4B2]">
-                                      الإجمالي المحفوظ
+                                      {tr('الإجمالي المحفوظ', 'Saved Total')}
                                     </span>
                                     <span className="font-mono font-bold text-teal-600 dark:text-teal-400 tabular-nums">
                                       {totalSaved}

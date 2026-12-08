@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Minus, Plus, Waves } from 'lucide-react';
-import { addDays, DAY_NAMES, toDateKey } from '../data/defaults';
+import { addDays, getDayNames, toDateKey } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import { DailyLog, Gender } from '../types/routine';
 
 interface WaterViewProps {
@@ -16,6 +17,7 @@ export function WaterView({
   gender = 'male',
   onUpdateWater,
 }: WaterViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
   const todayLog = logs[todayKey] ?? {
@@ -35,6 +37,8 @@ export function WaterView({
   const progress = goal > 0 ? Math.min(1, currentCups / goal) : 0;
   const done = currentCups >= goal;
 
+  const dayNames = getDayNames(lang);
+
   const weeklyData = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(today, i - 6);
@@ -45,11 +49,11 @@ export function WaterView({
       return {
         key,
         cups,
-        dayLabel: DAY_NAMES[dow],
+        dayLabel: dayNames[dow],
         isToday: key === todayKey,
       };
     });
-  }, [today, todayKey, logs]);
+  }, [today, todayKey, logs, dayNames]);
 
   const maxWeeklyCups = Math.max(...weeklyData.map((w) => w.cups), goal, 1);
 
@@ -57,12 +61,14 @@ export function WaterView({
     <div className="space-y-8 max-w-2xl mx-auto">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          تتبع الماء 💧
+          {tr('تتبع الماء 💧', 'Water Tracker 💧')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          {gender === 'male'
-            ? 'حافظ على ترطيب جسمك طوال اليوم للنشاط وصفاء الذهن.'
-            : 'حافظي على ترطيب جسمك طوال اليوم لنضارة البشرة وصفاء الذهن.'}
+          {isEn
+            ? 'Stay hydrated throughout the day for vitality, glow, and mental clarity.'
+            : gender === 'male'
+              ? 'حافظ على ترطيب جسمك طوال اليوم للنشاط وصفاء الذهن.'
+              : 'حافظي على ترطيب جسمك طوال اليوم لنضارة البشرة وصفاء الذهن.'}
         </p>
       </div>
 
@@ -95,7 +101,7 @@ export function WaterView({
               {currentCups}
             </span>
             <span className="mt-1 text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-              من {goal} أكواب
+              {tr(`من ${goal} أكواب`, `of ${goal} cups`)}
             </span>
           </div>
         </div>
@@ -105,7 +111,7 @@ export function WaterView({
             type="button"
             onClick={() => onUpdateWater(todayKey, -1)}
             disabled={currentCups <= 0}
-            aria-label="إنقاص كوب ماء"
+            aria-label={tr('إنقاص كوب ماء', 'Decrease water cup')}
             className="flex min-h-[52px] min-w-[52px] items-center justify-center rounded-2xl border border-[#DCE0E6] dark:border-[#2E3540] text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] disabled:opacity-40 transition-colors"
           >
             <Minus className="h-5 w-5" />
@@ -114,20 +120,28 @@ export function WaterView({
           <button
             type="button"
             onClick={() => onUpdateWater(todayKey, 1)}
-            aria-label="إضافة كوب ماء"
+            aria-label={tr('إضافة كوب ماء', 'Add water cup')}
             className={`inline-flex min-h-[52px] items-center gap-2 rounded-2xl px-8 py-3 text-sm font-bold text-white shadow-md transition-all active:scale-[0.98] ${
               done ? 'bg-[#66BB6A]' : 'bg-[#03A9F4] hover:bg-[#0288D1]'
             }`}
           >
             <Plus className="h-5 w-5" />
-            <span>{done ? (gender === 'male' ? 'أحسنت! 🎉' : 'أحسنتِ! 🎉') : 'كوب ماء جديد'}</span>
+            <span>
+              {done
+                ? isEn
+                  ? 'Well done! 🎉'
+                  : gender === 'male'
+                    ? 'أحسنت! 🎉'
+                    : 'أحسنتِ! 🎉'
+                : tr('كوب ماء جديد', 'New Cup')}
+            </span>
           </button>
         </div>
       </div>
 
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
         <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-          آخر 7 أيام
+          {tr('آخر 7 أيام', 'Last 7 Days')}
         </h2>
 
         <div className="grid grid-cols-7 gap-2 pt-4 items-end h-36">

@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../i18n/translations';
 import {
   CategoryConfig,
   CyclePhase,
@@ -82,12 +83,34 @@ export const SKIN_TYPE_LABELS: Record<SkinType, string> = {
   sensitive: 'بشرة حساسة',
 };
 
+export const SKIN_TYPE_LABELS_EN: Record<SkinType, string> = {
+  normal: 'Normal Skin',
+  dry: 'Dry Skin',
+  oily: 'Oily Skin',
+  combination: 'Combination Skin',
+  sensitive: 'Sensitive Skin',
+};
+
+export function getSkinTypeLabel(skinType: SkinType, lang: AppLanguage = 'ar'): string {
+  return lang === 'en'
+    ? SKIN_TYPE_LABELS_EN[skinType] ?? skinType
+    : SKIN_TYPE_LABELS[skinType] ?? skinType;
+}
+
 export const USER_GOAL_LABELS: Record<UserGoal, string> = {
   maintain: 'الحفاظ على التوازن اليومي',
   glow: 'نضارة البشرة والعناية',
   fitness: 'النشاط واللياقة البدنية',
   focus: 'رفع الإنتاجية والتركيز',
   balance: 'السكينة وجودة النوم',
+};
+
+export const USER_GOAL_LABELS_EN: Record<UserGoal, string> = {
+  maintain: 'Maintain Daily Balance',
+  glow: 'Skincare & Radiance',
+  fitness: 'Fitness & Active Lifestyle',
+  focus: 'Boost Productivity & Focus',
+  balance: 'Calmness & Sleep Quality',
 };
 
 export const MOOD_LABELS_BY_GENDER: Record<Gender, Record<MoodOption, string>> = {
@@ -107,7 +130,22 @@ export const MOOD_LABELS_BY_GENDER: Record<Gender, Record<MoodOption, string>> =
   },
 };
 
-export function getMoodLabel(mood: MoodOption, gender?: Gender): string {
+export const MOOD_LABELS_EN: Record<MoodOption, string> = {
+  'هادئة': 'Calm',
+  'مركّزة': 'Focused',
+  'نشيطة': 'Energized',
+  'متأمّلة': 'Reflective',
+  'متعبة': 'Tired',
+};
+
+export function getMoodLabel(
+  mood: MoodOption,
+  gender?: Gender,
+  lang: AppLanguage = 'ar'
+): string {
+  if (lang === 'en') {
+    return MOOD_LABELS_EN[mood] ?? mood;
+  }
   const g: Gender = gender === 'female' ? 'female' : 'male';
   return MOOD_LABELS_BY_GENDER[g][mood] ?? mood;
 }
@@ -126,13 +164,28 @@ export function resolveCategoryMeta(
   return CATEGORY_META.SELF_CARE;
 }
 
+const CATEGORY_LABELS_EN: Record<string, { female: string; male: string }> = {
+  RELIGIOUS: { female: 'Worship & Adhkar', male: 'Worship & Adhkar' },
+  SKINCARE: { female: 'Skincare', male: 'Personal Care' },
+  NUTRITION: { female: 'Nutrition', male: 'Nutrition' },
+  FITNESS: { female: 'Fitness & Movement', male: 'Fitness & Movement' },
+  WORK: { female: 'Work & Focus', male: 'Work & Focus' },
+  SLEEP: { female: 'Sleep & Rest', male: 'Sleep & Rest' },
+  SELF_CARE: { female: 'Self-Care', male: 'Self-Growth' },
+};
+
 export function getCategoryLabel(
   category: RoutineCategory,
   gender?: Gender,
-  categories?: Record<string, CategoryConfig>
+  categories?: Record<string, CategoryConfig>,
+  lang: AppLanguage = 'ar'
 ): string {
   if (categories && categories[category] && !CATEGORY_META[category]) {
     return categories[category].label;
+  }
+  if (lang === 'en') {
+    const entry = CATEGORY_LABELS_EN[category];
+    if (entry) return gender === 'female' ? entry.female : entry.male;
   }
   if (gender === 'female') {
     if (category === 'SKINCARE') return 'العناية بالبشرة';
@@ -143,7 +196,17 @@ export function getCategoryLabel(
   return resolveCategoryMeta(category, categories).label;
 }
 
-export function getUserGoalLabel(goal: UserGoal, gender?: Gender): string {
+export function getUserGoalLabel(
+  goal: UserGoal,
+  gender?: Gender,
+  lang: AppLanguage = 'ar'
+): string {
+  if (lang === 'en') {
+    if (goal === 'glow') {
+      return gender === 'female' ? 'Skincare & Radiance' : 'Personal Grooming & Style';
+    }
+    return USER_GOAL_LABELS_EN[goal] ?? goal;
+  }
   if (goal === 'glow') {
     return gender === 'female' ? 'نضارة البشرة والعناية' : 'العناية الشخصية والمظهر';
   }
@@ -151,6 +214,7 @@ export function getUserGoalLabel(goal: UserGoal, gender?: Gender): string {
 }
 
 export const DAY_LABELS_SHORT = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] as const;
+export const DAY_LABELS_SHORT_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 export const DAY_NAMES = [
   'الأحد',
   'الاثنين',
@@ -160,6 +224,23 @@ export const DAY_NAMES = [
   'الجمعة',
   'السبت',
 ] as const;
+export const DAY_NAMES_EN = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+export function getDayLabelsShort(lang: AppLanguage = 'ar'): readonly string[] {
+  return lang === 'en' ? DAY_LABELS_SHORT_EN : DAY_LABELS_SHORT;
+}
+
+export function getDayNames(lang: AppLanguage = 'ar'): readonly string[] {
+  return lang === 'en' ? DAY_NAMES_EN : DAY_NAMES;
+}
 
 export function inferTimeBlock(time24: string): TimeBlock {
   const hour = Number(time24.split(':')[0] ?? 8);
@@ -181,17 +262,24 @@ export function addDays(date: Date, delta: number): Date {
   return copy;
 }
 
-export function formatTimeArabic(time24: string): string {
+export function formatTimeArabic(time24: string, lang: AppLanguage = 'ar'): string {
   const [hStr, mStr] = time24.split(':');
   const h = Number(hStr);
   const m = Number(mStr);
   if (Number.isNaN(h) || Number.isNaN(m)) return time24;
-  const suffix = h >= 12 ? 'م' : 'ص';
+  const suffix = lang === 'en' ? (h >= 12 ? 'PM' : 'AM') : h >= 12 ? 'م' : 'ص';
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${String(hour12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
-export function formatDurationArabic(minutes: number): string {
+export function formatDurationArabic(minutes: number, lang: AppLanguage = 'ar'): string {
+  if (lang === 'en') {
+    if (minutes >= 60 && minutes % 60 === 0) {
+      const hrs = minutes / 60;
+      return hrs === 1 ? '1 hr' : `${hrs} hrs`;
+    }
+    return `${minutes} min`;
+  }
   if (minutes >= 60 && minutes % 60 === 0) {
     const hrs = minutes / 60;
     return hrs === 1 ? 'ساعة' : `${hrs} ساعات`;
@@ -455,6 +543,175 @@ export const ROUTINE_TEMPLATES: RoutineTemplate[] = [
   },
 ];
 
+const DEFAULT_ROUTINE_EN_TEXT: Record<
+  string,
+  { title: string; notes: string; steps?: Record<string, string> }
+> = {
+  'rt-fajr': {
+    title: 'Fajr Prayer',
+    notes: 'A calm and blessed start before the morning rush.',
+    steps: {
+      'st-1': 'Perform Wudu peacefully and welcome the new day',
+      'st-2': '2 Sunnah rakahs followed by Fajr prayer',
+    },
+  },
+  'rt-morning-adhkar': {
+    title: 'Morning Adhkar',
+    notes: 'Peace for the heart and protection all day long.',
+    steps: {
+      'st-3': 'Ayat Al-Kursi & Three Quls (3 times)',
+      'st-4': 'Sayyid Al-Istighfar & daily protection adhkar',
+    },
+  },
+  'rt-quran': {
+    title: 'Daily Quran Wird',
+    notes: 'A little consistent reading is better than a lot done rarely.',
+    steps: {
+      'st-5': 'Recite your daily portion mindfully with reflection',
+      'st-6': 'Note down one ayah or insight close to your heart',
+    },
+  },
+  'rt-stretching': {
+    title: 'Morning Stretching',
+    notes: 'Boosts circulation and relieves morning stiffness.',
+    steps: {
+      'st-7': 'Neck, shoulder & upper back stretches',
+      'st-8': 'Hip mobility & deep breathing',
+    },
+  },
+  'rt-morning-skincare': {
+    title: 'Morning Care Routine',
+    notes: 'Wait a minute between steps for smooth absorption.',
+    steps: {
+      'st-9': 'Gentle facial cleanser for morning freshness',
+      'st-10': 'Daily moisturizer & skincare routine',
+      'st-11': 'Sunscreen SPF 50 before heading out',
+    },
+  },
+  'rt-healthy-breakfast': {
+    title: 'Healthy Breakfast',
+    notes: 'Supports steady energy and focus throughout the morning.',
+    steps: {
+      'st-12': 'A glass of lukewarm water before eating',
+      'st-13': 'Balanced meal with protein, fiber & healthy fats',
+    },
+  },
+  'rt-work-pomodoro': {
+    title: 'Deep Work (Pomodoro)',
+    notes: 'Use the built-in Pomodoro timer for focused work without burnout.',
+    steps: {
+      'st-14': 'Pick your top 3 priority tasks for today',
+      'st-15': '25-min focus sprints + 5-min phone-free breaks',
+      'st-16': 'Short stretch & refill water every 2 hours',
+    },
+  },
+  'rt-evening-skincare': {
+    title: 'Evening Care Routine',
+    notes: 'Pat dry gently with a clean cotton towel.',
+    steps: {
+      'st-17': 'Gentle cleanse to remove daily impurities',
+      'st-18': 'Nourishing evening moisturizer before sleep',
+      'st-19': 'Overnight face & hand care',
+    },
+  },
+  'rt-evening-adhkar': {
+    title: 'Evening Adhkar',
+    notes: 'A peaceful close bringing tranquility to your evening.',
+    steps: {
+      'st-20': 'Recite evening adhkar with a present heart',
+      'st-21': 'Seek forgiveness & thank Allah for today’s blessings',
+    },
+  },
+  'rt-bedtime': {
+    title: 'Bedtime Wind-Down',
+    notes: 'Prepares your nervous system for deep sleep and waking up refreshed for Fajr.',
+    steps: {
+      'st-22': 'Put screens away & dim bedroom lights',
+      'st-23': 'Warm chamomile tea & write 3 gratitude points',
+      'st-24': 'Recite Surah Al-Mulk & sleeping adhkar',
+    },
+  },
+};
+
+export function getLocalizedRoutineTitle(routine: RoutineItem, lang: AppLanguage = 'ar'): string {
+  if (lang === 'en' && DEFAULT_ROUTINE_EN_TEXT[routine.id]) {
+    return DEFAULT_ROUTINE_EN_TEXT[routine.id].title;
+  }
+  return routine.title;
+}
+
+export function getLocalizedRoutineNotes(routine: RoutineItem, lang: AppLanguage = 'ar'): string {
+  if (lang === 'en' && DEFAULT_ROUTINE_EN_TEXT[routine.id]) {
+    return DEFAULT_ROUTINE_EN_TEXT[routine.id].notes;
+  }
+  return routine.notes ?? '';
+}
+
+export function getLocalizedRoutineStepLabel(
+  routineId: string,
+  stepId: string,
+  fallback: string,
+  lang: AppLanguage = 'ar'
+): string {
+  if (lang === 'en' && DEFAULT_ROUTINE_EN_TEXT[routineId]?.steps?.[stepId]) {
+    return DEFAULT_ROUTINE_EN_TEXT[routineId].steps![stepId];
+  }
+  return fallback;
+}
+
+const TEMPLATE_EN_TEXT: Record<
+  string,
+  { title: string; summary: string; notes: string; steps: string[] }
+> = {
+  'tpl-duha-pause': {
+    title: 'Duha Prayer & Mid-Morning Pause',
+    summary: 'A brief spiritual pause to restore balance between work sessions.',
+    notes: 'Renews blessing and energy during mid-morning hours.',
+    steps: ['Pray 2 or 4 rakahs of Duha calmly', 'Rest eyes from screens & drink a glass of water'],
+  },
+  'tpl-hair-oiling': {
+    title: 'Weekly Hair Care & Mask',
+    summary: 'A weekly session to nourish hair and unwind at weekend.',
+    notes: 'A relaxing Friday self-care ritual.',
+    steps: [
+      'Gentle 5-minute scalp massage',
+      'Apply nourishing oil or mask for 30 minutes',
+      'Gentle wash & dry with a microfiber towel',
+    ],
+  },
+  'tpl-afternoon-walk': {
+    title: 'Light Afternoon Walk',
+    summary: 'Gentle movement to break the afternoon slump.',
+    notes: 'Improves mood and supports deeper sleep at night.',
+    steps: ['Put on comfy shoes & grab a water bottle', 'Walk continuously outdoors for 25 minutes'],
+  },
+  'tpl-weekly-plan': {
+    title: 'Weekly Planning & Space Reset',
+    summary: 'A calm weekly review for an organized, stress-free start.',
+    notes: '30 minutes on Saturday sets up your whole week smoothly.',
+    steps: [
+      'Tidy workspace & prepare Sunday outfit',
+      'Review upcoming appointments & priorities',
+      'Prepare a healthy grocery list',
+    ],
+  },
+};
+
+export function getLocalizedTemplates(lang: AppLanguage = 'ar'): RoutineTemplate[] {
+  if (lang !== 'en') return ROUTINE_TEMPLATES;
+  return ROUTINE_TEMPLATES.map((tpl) => {
+    const en = TEMPLATE_EN_TEXT[tpl.id];
+    if (!en) return tpl;
+    return {
+      ...tpl,
+      title: en.title,
+      summary: en.summary,
+      notes: en.notes,
+      steps: en.steps,
+    };
+  });
+}
+
 export interface PhaseGuidance {
   phase: CyclePhase;
   label: string;
@@ -513,6 +770,52 @@ export const PHASE_GUIDANCE: Record<CyclePhase, PhaseGuidance> = {
     surfaceTintClass: 'bg-[#FBF6EE] dark:bg-[#272015]',
   },
 };
+
+export const PHASE_GUIDANCE_EN: Record<CyclePhase, PhaseGuidance> = {
+  menstrual: {
+    ...PHASE_GUIDANCE.menstrual,
+    label: 'Menstrual Phase',
+    dayRange: 'Days 1–5',
+    energyNote: 'Naturally lower energy — prioritize warmth, early sleep, and a gentle routine.',
+    movementTip: 'Light floor stretches, calm walking, and deep breathing without intense strain.',
+    skincareTip: 'Focus on deep hydration and barrier support; avoid harsh exfoliants.',
+    nourishmentTip: 'Warm iron-rich meals, ginger or cinnamon tea, and plenty of fluids.',
+  },
+  follicular: {
+    ...PHASE_GUIDANCE.follicular,
+    label: 'Follicular Phase',
+    dayRange: 'Days 6–13',
+    energyNote: 'Rising energy and clear mind — ideal for new habits and creative focus.',
+    movementTip: 'Gradually increase intensity with resistance training, pilates, or brisk walks.',
+    skincareTip: 'Skin responds well to Vitamin C, gentle exfoliation, and balanced moisture.',
+    nourishmentTip: 'Fresh leafy greens, light proteins, and probiotic-rich foods.',
+  },
+  ovulatory: {
+    ...PHASE_GUIDANCE.ovulatory,
+    label: 'Ovulatory Phase',
+    dayRange: 'Days 14–16',
+    energyNote: 'Peak vitality & communication — great for key meetings and high-energy tasks.',
+    movementTip: 'Moderate-to-high intensity workouts paired with steady hydration.',
+    skincareTip: 'Keep pores clear with evening double-cleansing and lightweight SPF.',
+    nourishmentTip: 'Berries, antioxidants, natural fiber, and light refreshing meals.',
+  },
+  luteal: {
+    ...PHASE_GUIDANCE.luteal,
+    label: 'Luteal Phase',
+    dayRange: 'Days 17–28',
+    energyNote: 'Calm focus shifting toward rest — protect evening boundaries and simplify plans.',
+    movementTip: 'Transition to moderate strength, stretching, or relaxing evening walks.',
+    skincareTip: 'Balance sebum with niacinamide and keep pillowcases fresh.',
+    nourishmentTip: 'Complex carbs, magnesium-rich foods, and warm chamomile before sleep.',
+  },
+};
+
+export function getPhaseGuidance(
+  phase: CyclePhase,
+  lang: AppLanguage = 'ar'
+): PhaseGuidance {
+  return lang === 'en' ? PHASE_GUIDANCE_EN[phase] : PHASE_GUIDANCE[phase];
+}
 
 export function calculateCycleDay(
   lastPeriodStart: string,

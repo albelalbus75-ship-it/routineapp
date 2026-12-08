@@ -9,6 +9,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { AppTab } from '../types/routine';
 
 interface FloatingBottomBarProps {
@@ -23,12 +24,13 @@ export function FloatingBottomBar({
   genderTheme,
 }: FloatingBottomBarProps) {
   const [isVisible, setIsVisible] = useState(true);
+  const { t, tr } = useLanguage();
 
   const navItems: { tab: AppTab; label: string; icon: typeof CalendarCheck2 }[] = [
-    { tab: 'today', label: 'اليوم', icon: CalendarCheck2 },
-    { tab: 'spiritual', label: 'الإيماني', icon: Landmark },
-    { tab: 'routines', label: 'الروتين', icon: Layers },
-    { tab: 'fitness', label: 'الرياضة', icon: Dumbbell },
+    { tab: 'today', label: t('nav_today'), icon: CalendarCheck2 },
+    { tab: 'spiritual', label: t('nav_spiritual'), icon: Landmark },
+    { tab: 'routines', label: t('nav_routines'), icon: Layers },
+    { tab: 'fitness', label: t('nav_fitness'), icon: Dumbbell },
   ];
 
   return (
@@ -37,7 +39,7 @@ export function FloatingBottomBar({
       <button
         type="button"
         onClick={() => setIsVisible((v) => !v)}
-        aria-label={isVisible ? 'إخفاء الأزرار' : 'إظهار الأزرار'}
+        aria-label={isVisible ? tr('إخفاء الأزرار', 'Hide navigation bar') : tr('إظهار الأزرار', 'Show navigation bar')}
         className="pointer-events-auto mb-1.5 flex h-6 w-10 items-center justify-center rounded-full bg-white/25 dark:bg-white/10 backdrop-blur-xl border border-white/55 dark:border-white/20 shadow-[0_4px_12px_rgba(15,23,42,0.14),inset_0_1px_1px_rgba(255,255,255,0.8)] text-[#2D3644] dark:text-white/90 hover:bg-white/40 transition-all active:scale-95"
       >
         {isVisible ? (
@@ -51,7 +53,7 @@ export function FloatingBottomBar({
       <AnimatePresence>
         {isVisible && (
           <motion.nav
-            aria-label="التنقل الرئيسي السفلي"
+            aria-label={tr('التنقل الرئيسي السفلي', 'Bottom main navigation')}
             initial={{ y: 36, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 36, opacity: 0, scale: 0.96 }}

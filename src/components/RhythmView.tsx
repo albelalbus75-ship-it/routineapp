@@ -1,22 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   addDays,
   calculateCycleDay,
   CATEGORY_META,
-  DAY_LABELS_SHORT,
-  EDITORIAL_IMAGES,
-  PHASE_GUIDANCE,
+  getCategoryLabel,
+  getDayLabelsShort,
   toDateKey,
 } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
-  CyclePhase,
   CycleSettings,
   DailyLog,
   Gender,
   RoutineCategory,
   RoutineItem,
 } from '../types/routine';
-import { EditorialImage } from './EditorialImage';
 import { CycleTrackerView } from './CycleTrackerView';
 
 interface RhythmViewProps {
@@ -29,13 +27,6 @@ interface RhythmViewProps {
   onUpdateCycle: (patch: Partial<CycleSettings>) => void;
 }
 
-const PHASES: { id: CyclePhase; label: string }[] = [
-  { id: 'menstrual', label: 'الحيض' },
-  { id: 'follicular', label: 'الجريبية' },
-  { id: 'ovulatory', label: 'الإباضة' },
-  { id: 'luteal', label: 'الأصفرية' },
-];
-
 export function RhythmView({
   routines,
   logs,
@@ -45,14 +36,14 @@ export function RhythmView({
   onToggleCycleTracking,
   onUpdateCycle,
 }: RhythmViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const today = useMemo(() => new Date(), []);
-  const cycleStatus = useMemo(
+  useMemo(
     () => calculateCycleDay(cycle.lastPeriodStart, cycle.cycleLengthDays, today),
     [cycle.lastPeriodStart, cycle.cycleLengthDays, today]
   );
 
-  const [inspectedPhase, setInspectedPhase] = useState<CyclePhase>(cycleStatus.phase);
-  const activeGuidance = PHASE_GUIDANCE[inspectedPhase];
+  const dayLabelsShort = getDayLabelsShort(lang);
 
   // Real 14-day consistency metrics derived strictly from persisted logs & enabled routines
   const last14Days = useMemo(() => {
@@ -71,14 +62,17 @@ export function RhythmView({
       return {
         date,
         key,
-        label: date.toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
-        shortDay: DAY_LABELS_SHORT[dow],
+        label: date.toLocaleDateString(isEn ? 'en-US' : 'ar-SA', {
+          month: 'short',
+          day: 'numeric',
+        }),
+        shortDay: dayLabelsShort[dow],
         completed,
         total: scheduled.length,
         ratio,
       };
     });
-  }, [today, routines, logs]);
+  }, [today, routines, logs, isEn, dayLabelsShort]);
 
   // Consecutive days with >= 1 completed routine
   const currentStreak = useMemo(() => {
@@ -139,19 +133,23 @@ export function RhythmView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-            الإيقاع والاستمرارية
+            {tr('الإيقاع والاستمرارية', 'Rhythm & Consistency')}
           </h1>
           <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            {gender === 'female'
-              ? 'تابعي التزامك الحقيقي خلال آخر 14 يوماً ووائمي عاداتك مع طاقتك الشهرية.'
-              : 'تابع التزامك الحقيقي خلال آخر 14 يوماً وحافظ على استمرارية عاداتك اليومية.'}
+            {isEn
+              ? gender === 'female'
+                ? 'Track your real 14-day commitment and align habits with your monthly energy.'
+                : 'Track your real 14-day commitment and stay consistent with daily habits.'
+              : gender === 'female'
+                ? 'تابعي التزامك الحقيقي خلال آخر 14 يوماً ووائمي عاداتك مع طاقتك الشهرية.'
+                : 'تابع التزامك الحقيقي خلال آخر 14 يوماً وحافظ على استمرارية عاداتك اليومية.'}
           </p>
         </div>
 
         {/* Cycle Tracking Toggle matching User.cycleTrackingEnabled */}
         <div className="inline-flex items-center gap-3 rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-4 py-2.5 self-start sm:self-auto">
           <span className="text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] whitespace-nowrap">
-            تتبع الدورة الشهرية
+            {tr('تتبع الدورة الشهرية', 'Cycle Tracking')}
           </span>
           <button
             type="button"
@@ -166,7 +164,13 @@ export function RhythmView({
           >
             <span
               className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                cycleTrackingEnabled ? '-translate-x-1' : '-translate-x-6'
+                cycleTrackingEnabled
+                  ? isEn
+                    ? 'translate-x-6'
+                    : '-translate-x-1'
+                  : isEn
+                    ? 'translate-x-1'
+                    : '-translate-x-6'
               }`}
             />
           </button>
@@ -179,22 +183,25 @@ export function RhythmView({
           <div className="flex flex-wrap items-baseline justify-between gap-2 pb-5 border-b border-[#EEF0F3] dark:border-[#242A33]">
             <div>
               <h2 className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                استمرارية آخر 14 يوماً
+                {tr('استمرارية آخر 14 يوماً', 'Last 14 Days Consistency')}
               </h2>
               <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                محسوبة بدقة من سجل إنجازك اليومي المحفوظ على جهازك.
+                {tr(
+                  'محسوبة بدقة من سجل إنجازك اليومي المحفوظ على جهازك.',
+                  'Accurately calculated from your saved daily progress.'
+                )}
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
               <span>
-                السلسلة الحالية:{' '}
+                {tr('السلسلة الحالية:', 'Current Streak:')}{' '}
                 <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
-                  {currentStreak} أيام
+                  {currentStreak} {tr('أيام', 'days')}
                 </strong>
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                المعدل:{' '}
+                {tr('المعدل:', 'Rate:')}{' '}
                 <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
                   {overall14dRate}%
                 </strong>
@@ -216,7 +223,10 @@ export function RhythmView({
               return (
                 <div
                   key={day.key}
-                  title={`${day.label}: ${day.completed}/${day.total} مهام`}
+                  title={tr(
+                    `${day.label}: ${day.completed}/${day.total} مهام`,
+                    `${day.label}: ${day.completed}/${day.total} tasks`
+                  )}
                   className={`flex flex-col items-center justify-center rounded-2xl py-3 px-1 ${toneClass}`}
                 >
                   <span className="text-[11px] opacity-85">{day.shortDay}</span>
@@ -234,10 +244,13 @@ export function RhythmView({
 
         <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6">
           <h2 className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-            توزيع الإنجاز حسب التصنيف
+            {tr('توزيع الإنجاز حسب التصنيف', 'Completion by Category')}
           </h2>
           <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-            نسبة الالتزام في كل مجال خلال الأسبوعين الماضيين.
+            {tr(
+              'نسبة الالتزام في كل مجال خلال الأسبوعين الماضيين.',
+              'Consistency rate in each category over the past two weeks.'
+            )}
           </p>
 
           <div className="mt-5 space-y-4">
@@ -248,7 +261,7 @@ export function RhythmView({
                 <div key={category} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[#181D24] dark:text-[#E8EDF4]">
-                      {meta.label}
+                      {getCategoryLabel(category, gender, undefined, lang)}
                     </span>
                     <span
                       className="font-mono text-[#5B6472] dark:text-[#9BA4B2] tabular-nums"
@@ -277,10 +290,13 @@ export function RhythmView({
         <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              تتبع الدورة الشهرية متوقف حالياً
+              {tr('تتبع الدورة الشهرية متوقف حالياً', 'Cycle Tracking is Currently Off')}
             </h2>
             <p className="mt-1 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-              يمكنك تفعيله في أي وقت لعرض إرشادات الطاقة والعناية المتوافقة مع مراحل دورتك.
+              {tr(
+                'يمكنك تفعيله في أي وقت لعرض إرشادات الطاقة والعناية المتوافقة مع مراحل دورتك.',
+                'You can enable it anytime to view energy and wellness guidance tailored to your cycle phases.'
+              )}
             </p>
           </div>
           <button
@@ -288,7 +304,7 @@ export function RhythmView({
             onClick={() => onToggleCycleTracking(true)}
             className="min-h-[44px] rounded-xl bg-[#6B2D5C] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#552349] transition-colors whitespace-nowrap shrink-0 dark:bg-[#8E437C] dark:hover:bg-[#7A376A]"
           >
-            تفعيل التتبع
+            {tr('تفعيل التتبع', 'Enable Tracking')}
           </button>
         </section>
       )}

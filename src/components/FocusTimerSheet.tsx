@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, X } from 'lucide-react';
-import { formatDurationArabic, getCategoryLabel } from '../data/defaults';
+import {
+  formatDurationArabic,
+  getCategoryLabel,
+  getLocalizedRoutineNotes,
+  getLocalizedRoutineStepLabel,
+  getLocalizedRoutineTitle,
+} from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Gender, RoutineItem } from '../types/routine';
 import { ProgressRing } from './ProgressRing';
 
@@ -23,6 +30,8 @@ export function FocusTimerSheet({
   onCompleteRoutine,
   onClose,
 }: FocusTimerSheetProps) {
+  const { lang, isEn, dir, tr } = useLanguage();
+
   const isPomodoroCandidate = Boolean(
     routine && (routine.category === 'WORK' || routine.durationMinutes >= 45)
   );
@@ -69,7 +78,9 @@ export function FocusTimerSheet({
   const seconds = remainingSeconds % 60;
   const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   const elapsedProgress = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
-  const categoryLabel = getCategoryLabel(routine.category, gender);
+  const categoryLabel = getCategoryLabel(routine.category, gender, undefined, lang);
+  const localizedTitle = getLocalizedRoutineTitle(routine, lang);
+  const localizedNotes = getLocalizedRoutineNotes(routine, lang);
 
   const handleSelectPreset = (nextPreset: TimerPreset) => {
     setPreset(nextPreset);
@@ -79,6 +90,7 @@ export function FocusTimerSheet({
 
   return (
     <div
+      dir={dir}
       className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 backdrop-blur-sm p-0 md:p-6"
       role="dialog"
       aria-modal="true"
@@ -97,19 +109,19 @@ export function FocusTimerSheet({
           <div className="min-w-0">
             <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
               {categoryLabel} <span aria-hidden="true">·</span>{' '}
-              {formatDurationArabic(routine.durationMinutes)}
+              {formatDurationArabic(routine.durationMinutes, lang)}
             </p>
             <h2
               id="focus-timer-title"
               className="mt-1 font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]"
             >
-              {routine.title}
+              {localizedTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق المؤقّت"
+            aria-label={tr('إغلاق المؤقّت', 'Close timer')}
             className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:bg-[#232931] dark:hover:text-[#F1F4F8] transition-colors"
           >
             <X className="h-5 w-5" />
@@ -130,7 +142,7 @@ export function FocusTimerSheet({
                     : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
                 }`}
               >
-                بومودورو 25 د
+                {tr('بومودورو 25 د', 'Pomodoro 25m')}
               </button>
               <button
                 type="button"
@@ -141,7 +153,7 @@ export function FocusTimerSheet({
                     : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
                 }`}
               >
-                راحة 5 د
+                {tr('راحة 5 د', 'Break 5m')}
               </button>
               <button
                 type="button"
@@ -152,7 +164,7 @@ export function FocusTimerSheet({
                     : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
                 }`}
               >
-                المدة الكاملة
+                {tr('المدة الكاملة', 'Full Duration')}
               </button>
             </div>
           )}
@@ -166,10 +178,10 @@ export function FocusTimerSheet({
               label={formattedTime}
               subLabel={
                 preset === 'pomodoro_break'
-                  ? 'وقت الاستراحة'
+                  ? tr('وقت الاستراحة', 'Break Time')
                   : preset === 'pomodoro_focus'
-                    ? 'جلسة بومودورو'
-                    : 'الوقت المتبقي'
+                    ? tr('جلسة بومودورو', 'Pomodoro Session')
+                    : tr('الوقت المتبقي', 'Time Remaining')
               }
             />
             <div className="mt-5 flex items-center gap-3">
@@ -181,17 +193,19 @@ export function FocusTimerSheet({
                 {isRunning ? (
                   <>
                     <Pause className="h-4 w-4" />
-                    <span>إيقاف مؤقت</span>
+                    <span>{tr('إيقاف مؤقت', 'Pause')}</span>
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4" />
                     <span>
                       {remainingSeconds === totalSeconds
-                        ? gender === 'male'
-                          ? 'ابدأ المؤقّت'
-                          : 'ابدئي المؤقّت'
-                        : 'استئناف'}
+                        ? isEn
+                          ? 'Start Timer'
+                          : gender === 'male'
+                            ? 'ابدأ المؤقّت'
+                            : 'ابدئي المؤقّت'
+                        : tr('استئناف', 'Resume')}
                     </span>
                   </>
                 )}
@@ -205,7 +219,7 @@ export function FocusTimerSheet({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2.5 text-sm font-medium text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors whitespace-nowrap"
               >
                 <RotateCcw className="h-4 w-4" />
-                <span>إعادة</span>
+                <span>{tr('إعادة', 'Reset')}</span>
               </button>
             </div>
           </div>
@@ -214,7 +228,7 @@ export function FocusTimerSheet({
           {routine.steps.length > 0 && (
             <div className="border-t border-[#EEF0F3] dark:border-[#242A33] pt-5">
               <h3 className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8] mb-3">
-                خطوات المهمة
+                {tr('خطوات المهمة', 'Task Steps')}
               </h3>
               <ul className="divide-y divide-[#EEF0F3] dark:divide-[#242A33]">
                 {routine.steps.map((step) => {
@@ -224,7 +238,9 @@ export function FocusTimerSheet({
                       <button
                         type="button"
                         onClick={() => onToggleStep(routine.id, step.id)}
-                        className="flex w-full min-h-[48px] items-center gap-3 py-2.5 text-right transition-colors hover:bg-[#F7F8FA] dark:hover:bg-[#1E232A] rounded-lg px-2 -mx-2"
+                        className={`flex w-full min-h-[48px] items-center gap-3 py-2.5 ${
+                          isEn ? 'text-left' : 'text-right'
+                        } transition-colors hover:bg-[#F7F8FA] dark:hover:bg-[#1E232A] rounded-lg px-2 -mx-2`}
                       >
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
@@ -242,7 +258,7 @@ export function FocusTimerSheet({
                               : 'text-[#181D24] dark:text-[#E8EDF4]'
                           }`}
                         >
-                          {step.label}
+                          {getLocalizedRoutineStepLabel(routine.id, step.id, step.label, lang)}
                         </span>
                       </button>
                     </li>
@@ -252,9 +268,9 @@ export function FocusTimerSheet({
             </div>
           )}
 
-          {routine.notes && (
+          {localizedNotes && (
             <p className="text-xs leading-relaxed text-[#5B6472] dark:text-[#9BA4B2] bg-[#F7F8FA] dark:bg-[#1E232A] rounded-xl p-4">
-              {routine.notes}
+              {localizedNotes}
             </p>
           )}
         </div>
@@ -270,7 +286,7 @@ export function FocusTimerSheet({
             className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#181D24] dark:bg-[#F1F4F8] px-5 py-3 text-sm font-medium text-white dark:text-[#14181D] hover:opacity-90 active:scale-[0.98] transition-all"
           >
             <Check className="h-4 w-4" strokeWidth={2.2} />
-            <span>تحديد المهمة كمكتملة</span>
+            <span>{tr('تحديد المهمة كمكتملة', 'Mark Task Completed')}</span>
           </button>
         </div>
       </div>

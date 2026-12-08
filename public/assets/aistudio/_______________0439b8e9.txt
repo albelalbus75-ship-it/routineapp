@@ -1,0 +1,331 @@
+This app was imported from GitHub repository albelalbus75-ship-it/routineapp.
+Gemini 4 Hydrogen
+Ran for 1m 2s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+✅ Migration complete! Here's what I changed:
+Runtime: Web (Node.js)
+Framework: Detected React SPA (Vite + TypeScript + Tailwind CSS + VitePWA)
+Package Manager: npm (verified existing package.json)
+Dependencies: Kept all installed dependencies intact and added .env.example for GEMINI_API_KEY
+Config:
+Added missing index.html entry point with RTL Arabic layout, Google Fonts, and PWA icons
+Added tsconfig.json, src/vite-env.d.ts, and metadata.json
+Configured server in vite.config.ts with host: '0.0.0.0', port: 3000, and allowedHosts: true
+Port: Dev server on port 3000 (0.0.0.0) — verified build (vite build), TypeScript check (tsc --noEmit), and HTTP 200 response on port 3000.
+To connect a real database, provision AI Studio Cloud SQL from the integrations menu.
+هذا مشروع موجود بالفعل، لا تنشئ مشروع جديد ولا تحذف أي ملف.
+اسم المشروع: routineapp
+رابط GitHub: https://github.com/albelalbus75-ship-it/routineapp
+أولاً: حلل هيكل المشروع الحالي بالكامل:
+افتح مجلد src/components و src/data و src/hooks
+افهم كيف تعمل المكونات والبيانات والـ Hooks الحالية
+لا تغير أسماء الملفات ولا هيكل المجلدات
+ثانياً: أكمل المشروع بنفس الأسلوب والتصميم الحالي:
+التطبيق هو: تطبيق روتين يومي لتتبع الماء والتمارين والمهام مع تذكير يومي وإحصائيات أسبوعية
+التصميم: عصري، نظيف، عربي RTL، متجاوب مع الجوال والكمبيوتر
+استخدم نفس الألوان والخطوط الموجودة في المشروع، لا تغير الثيم
+ثالثاً: المطلوب منك الآن:
+أصلح أي أخطاء في الكود الحالي
+أكمل الشاشات الناقصة: Dashboard + المهام + الإعدادات + الإحصائيات
+اجعل البيانات تحفظ محلياً في LocalStorage
+اجعل التطبيق يعمل بدون إنترنت
+تأكد أن كل شيء يعمل بدون أخطاء
+قواعد مهمة:
+لا تنشئ مجلد node_modules ولا release ولا build
+لا ترفع أي ملفات كبيرة .exe / .asar / .zip
+اكتب الكود نظيف مع تعليقات بالعربي
+في النهاية: اشرح لي ما تم إنجازه، وما هي الملفات التي عدلتها
+ابدأ الآن بتحليل المشروع ثم أكمل العمل.
+Gemini 4 Hydrogen
+Ran for 5m 25s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم تحليل المشروع بالكامل وإصلاح الأخطاء وإكمال الشاشات الناقصة مع الحفاظ على نفس الهيكل والتصميم العربي RTL والألوان والخطوط الحالية، والتأكد من الحفظ المحلي في LocalStorage والعمل الكامل بدون إنترنت:
+ما تم إنجازه:
+إصلاح الأخطاء البرمجية واستبدال القيم الثابتة:
+معالجة التصنيفات المخصصة بأمان عبر دالة resolveCategoryMeta لتجنب أي خطأ عند إضافة تصنيفات جديدة من شاشة الإعدادات وعرضها في اللوحة اليومية وخط السير والمحرر.
+استبدال قيم السلاسل الثابتة (7) بحسابات حقيقية من السجلات عبر calculateRoutineStreak و calculateGratitudeStreak.
+ربط ساعات عدم الإزعاج (dndFrom و dndTo) واختيار اللغة وهدف الماء اليومي بقاعدة البيانات المحلية LocalStorage وتحديث سجل اليوم فوراً عند تعديل هدف الماء.
+إصلاح المسار الصحيح لفتح الأذكار من اللوحة اليومية، وتوحيد استخدام الوقت الحي في TodayView.
+إكمال الشاشات الناقصة:
+لوحة التحكم اليومية (TodayView و DailyTimeline): إضافة شريط ملخص تفاعلي من 4 بطاقات (المهام المنجزة، شرب الماء مع زر +1 سريع، تمارين اليوم والسعرات، وسلسلة الالتزام) مع ربط مباشر بالشاشات الفرعية.
+شاشة المهام والروتين (RoutinesView و RoutineEditorSheet): إضافة شريط بحث، وتصفية حسب الحالة والتصنيف، وزر «مهمة جديدة»، وزر إنجاز سريع لليوم بجانب كل مهمة، ومؤشر الالتزام الأسبوعي، مع دعم التصنيفات المخصصة في المحرر.
+شاشة الإحصائيات الأسبوعية (StatsHubView): استبدال الأرقام الثابتة بحسابات حقيقية لآخر 7 أيام تشمل التزام المهام، والرسوم البيانية الأسبوعية لأكواب الماء والتمارين والسعرات، ودقائق التركيز، والتزام كل فئة.
+شاشة الإعدادات والتذكيرات (SettingsView و useDailyReminders): إضافة تذكيرات يومية محلية تعمل بدون إنترنت للماء (كل 1/2/3 ساعات)، والمهام اليومية (وقت محدد + تنبيه قبل البدء بـ 3 دقائق)، والتمارين مع أزرار تجربة وإشعار عائم داخل التطبيق، بالإضافة إلى تعديل الملف الشخصي وهدف الماء وحالة التخزين المحلي والاتصال.
+شاشة مؤقت التركيز (FocusView): استبدال الصفحة الناقصة بمؤقت بومودورو متكامل (25/50 دقيقة واستراحات 5/15 دقيقة) مرتبط بمهام اليوم مع سجل جلسات محفوظ محلياً.
+العمل بدون إنترنت (Offline PWA):
+تحديث vite.config.ts لتضمين صور jpg / jpeg / webp في تخزين Workbox المسبق بجانب ملفات التطبيق والخطوط.
+الملفات التي تم تعديلها أو إضافتها:
+ملفات معدّلة:
+src/types/routine.ts
+src/data/defaults.ts
+src/hooks/useRoutineStore.ts
+src/components/DailyTimeline.tsx
+src/components/TodayView.tsx
+src/components/RoutinesView.tsx
+src/components/RoutineEditorSheet.tsx
+src/components/StatsHubView.tsx
+src/components/SettingsView.tsx
+src/App.tsx
+vite.config.ts
+ملفات مضافة (مكملة للمهام المطلوبة):
+src/hooks/useDailyReminders.ts
+src/components/FocusView.tsx
+ملفات التهيئة الأساسية المضافة لتشغيل المشروع محلياً: index.html, tsconfig.json, src/vite-env.d.ts, metadata.json, .env.example.
+(تم التحقق من نجاح فحص الأنواع tsc --noEmit وبناء التطبيق وتشغيله على المنفذ 3000 دون أخطاء، ودون إنشاء مجلدات release أو build أو ملفات مضغوطة).
+Fix the errors in the app
+Gemini 4 Hydrogen
+Ran for 32s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم عزل الأخطاء الظاهرة؛ إذ كانت صادرة عن إضافة متصفح خارجية (chrome-extension://) تحاول إعادة تعيين window.fetch للقراءة فقط قبل تحميل شيفرة التطبيق. تمت إضافة معالج مبكر في ترويسة index.html وتحسين الفلترة في src/main.tsx لالتقاط ومنع أخطاء إضافات المتصفح دون التأثير على أخطاء التطبيق الفعلية، وتم التحقق من نجاح البناء وإعادة تشغيل الخادم دون أخطاء.
+Fix the errors in the app
+Gemini 4 Hydrogen
+Ran for 1m 13s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إصلاح خطأ [vite] TypeError: Cannot read properties of undefined (reading 'send') عبر تعطيل devOptions في إضافة vite-plugin-pwa عندما يكون HMR معطّلاً (DISABLE_HMR === 'true') داخل vite.config.ts، مع الإبقاء على توليد ملفات العمل بدون إنترنت بالكامل عند البناء للإنتاج. أما خطآ Cannot set property fetch of #<Window> which has only a getter فهما صادران من إضافة متصفح خارجية (chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon) مثبّتة في المتصفح وتحاول تعديل window.fetch قبل تحميل التطبيق، ولا يؤثران على عمل التطبيق نفسه (ويمكن إخفاؤهما بتعطيل تلك الإضافة أو فتح المعاينة في نافذة متخفية).
+اربط مشروع routineapp بـ Firebase Firestore.
+المطلوب:
+أنشئ ملف firebase.js واربطه بالمشروع
+اجعل كل البيانات: المهام، الماء، التمارين، تحفظ في Firestore بدل LocalStorage
+اجعل التطبيق يعمل Offline ويسوي مزامنة لما يرجع النت
+أعطني ملف google-services.json جاهز لتطبيق الأندرويد
+اشرح لي كيف أضيفه في Android Studio
+لا تحذف أي ملف موجود، فقط أضف ملفات Firebase.
+Gemini 4 Hydrogen
+Ran for 12s
+
+Action history
+يرجى الموافقة على إعداد Firebase من النافذة الظاهرة للمتابعة وتهيئة قاعدة بيانات Firestore وربطها بالتطبيق.
+Firebase terms accepted, continue setting up database.
+Gemini 4 Hydrogen
+Ran for 9m 6s
+
+Action history
+Here are key actions taken for the app:
+
+Installed 3 packages
+Built
+تم ربط مشروع routineapp بقاعدة بيانات Firebase Firestore (المشروع ornate-camera-7w2pc، قاعدة البيانات ai-studio-routineapp-79f008da-9edf-4781-8925-95d477d1e370) ونشر قواعد الأمان دون حذف أي ملف موجود:
+إنشاء وربط src/firebase.js:
+تم إنشاء src/firebase.js (مع src/firebase.d.ts) لتهيئة Firebase App وAuth (تسجيل الدخول بحساب Google عبر النافذة المنبثقة) وFirestore.
+حفظ البيانات في Firestore بدل LocalStorage:
+تم تحديث src/hooks/useRoutineStore.ts وربطه بطبقة المزامنة src/services/firestoreRoutineSync.ts لحفظ ومزامنة المهام اليومية (routines)، الماء وسجل الإنجاز اليومي (dailyLogs)، التمارين (workoutLogs)، جلسات التركيز (focusSessions)، اليوميات (journalEntries)، أنشطة العناية الذاتية، والملف الشخصي والتفضيلات مباشرة في Firestore مع التحقق من الصلاحيات عبر firestore.rules.
+العمل بدون إنترنت والمزامنة التلقائية (Offline Sync):
+تم تفعيل persistentLocalCache مع persistentMultipleTabManager في src/firebase.js لتخزين البيانات مؤقتاً في المتصفح عند انقطاع الإنترنت ومزامنة جميع التعديلات تلقائياً فور عودة الاتصال، مع عرض حالة المزامنة في OfflineIndicator وSettingsView.
+ملف google-services.json للأندرويد:
+تم تجهيز الملف في المسار android/app/google-services.json ببيانات مشروعك الفعلية (project_id: ornate-camera-7w2pc، وproject_number: 587943199508، وpackage_name: app.yawmi.routine).
+ملاحظة مهمة قبل البناء: افتح إعدادات المشروع في Firebase Console وأضف تطبيق Android بالمعرّف app.yawmi.routine (مع إضافة بصمة SHA-1 لتفعيل Google Sign-In)، ثم استبدل REPLACE_WITH_ANDROID_APP_ID بقيمة mobilesdk_app_id أو نزّل الملف المحدّث مباشرة من لوحة Firebase.
+طريقة إضافته في Android Studio:
+غيّر طريقة العرض في الشريط الجانبي لـ Android Studio من Android إلى Project، ثم انسخ google-services.json داخل مجلد app/ (بجانب app/build.gradle.kts أو app/build.gradle).
+في ملف build.gradle (مستوى المشروع) أضف إضافة Google Services: id("com.google.gms.google-services") version "4.4.2" apply false.
+في ملف app/build.gradle فعّل الإضافة id("com.google.gms.google-services") وأضف مكتبة implementation("com.google.firebase:firebase-firestore") ثم اضغط Sync Now.
+إذا كنت تتصل بـ Firestore من كود Kotlin/Java الأصلي في أندرويد، مرّر اسم قاعدة البيانات المخصصة عند التهيئة: FirebaseFirestore.getInstance("ai-studio-routineapp-79f008da-9edf-4781-8925-95d477d1e370").
+ننصحك بمراجعة قواعد الأمان في firestore.rules واختبارها بدقة قبل نشر التطبيق على نطاق واسع للتأكد من توافقها الكامل مع كل حالات الاستخدام لديك.
+
+Firebase Firestore has been connected
+Open the integrations panel to review settings & more
+تحويل اسماء القراء الى قائمة منسدله
+Gemini 4 Hydrogen
+Ran for 53s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم تحويل قائمة أسماء القراء في قسم التلاوات الصوتية بالقرآن الكريم إلى قائمة منسدلة أنيقة تدعم الفلترة حسب فئة القراء مع عرض بطاقة القارئ المختار وروايته بشكل واضح ومختصر.
+قم بإضافة خيار تبديل لغة الواجهة بين العربية والإنجليزية في إعدادات التطبيق وتعديل كافة النصوص لتكون ديناميكية.
+Gemini 4 Hydrogen
+Ran for 47m 17s
+
+Action history
+Here are key actions taken for the app:
+
+Add a logout button in the SettingsView component that invokes the signOutUser function and redirects the user back to the login screen.
+Gemini 4 Argon
+Ran for 4m 55s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+A logout button has been added to SettingsView (both in the top account header and in a dedicated logout section at the bottom of the settings page). Clicking it invokes signOutUser(), clears the active local session, and immediately redirects the user back to the login screen.
+Fix the errors in the app
+Gemini 4 Argon
+Ran for 2m 49s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إصلاح خطأ صلاحيات Firestore (Missing or insufficient permissions) عبر تحديث قواعد الأمان في firestore.rules ونشرها للسماح بمزود تسجيل الدخول بكلمة المرور (sign_in_provider == 'password') إلى جانب حسابات Google، بالإضافة إلى التأكد من إنشاء مستند المستخدم users/{uid} أولاً قبل تنفيذ أي عمليات تحديث عليه.
+نقل زر تبديل اللغة الى شاشة الدخول والى القائمة الجانبيه ضمن الاعدادات
+Gemini 4 Argon
+Ran for 2m 35s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم نقل زر تبديل اللغة من الشريط العلوي وإضافته في شاشة الدخول (LampLogin) وداخل القائمة الجانبية (NavigationDrawer وLeftSideDock) مباشرةً ضمن قسم الإعدادات.
+تصغير حقل الخطوات الفرعيه وحذف نص اضافه ونكتفي بالرمز
+Gemini 4 Argon
+Ran for 1m 51s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم تصغير حجم حقل إدخال الخطوات الفرعية في نافذة إضافة/تعديل المهمة، وحذف نص "إضافة" من الزر والاكتفاء برمز + فقط.
+اخفاء تنبيه جاري المزامنه
+والاكتفاء بتم الحفظ حسب نوع الحفظ مهمه او هدف
+اضافة تعريف مختصر ومعلومات عن المناسبات الاسلامية
+اضافة اصوات للتنبيهات وفيها تنبيهات اسلامية
+وايضا صوت الاذان عند مواعيد الصلاه
+اضافة مناطقة ومدن اخرى يمنيه في قسم المنطقة والتوقيت
+اضافة الموقع للتحديد التلقائي
+Gemini 4 Argon
+Ran for 0s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم استكمال إضافة نظام تبديل اللغة الديناميكي بين العربية (RTL) والإنجليزية (LTR) في إعدادات التطبيق، وتحديث كافة الشاشات والمكونات وقوائم البيانات والمشغل الصوتي ومصحف القراءة وأقسام الأذكار والتقويم والمؤقتات لتتجاوب فورياً مع اللغة المختارة. مع الإبقاء على النصوص الشرعية للقرآن الكريم والأحاديث والأذكار بصياغتها العربية الأصيلة مع اتجاهها الصحيح، وقد تم التحقق من نجاح البناء وفحص الأنواع دون أي أخطاء.
+عدل شاشة الدخول الحالية فقط، لا تغير تصميمها الأساسي.
+المطلوب:
+أضف في أعلى شاشة الدخول، فوق حقل الاسم الكامل، زر:
+"المتابعة باستخدام Google"
+أيقونة Google + خلفية بيضاء + نص أسود
+وتحته خط فاصل مكتوب فيه: "أو إنشاء حساب جديد"
+عند الضغط على زر Google:
+سجل دخول بـ Firebase Google Auth
+أنشئ له profile في users/{uid}/profile تلقائياً إذا أول مرة
+ادخله مباشرة بدون ما يطلب PIN
+باقي الشاشة تبقى كما هي بالضبط:
+Routine Pro / Routine Her
+الاسم الكامل، اسم المستخدم، رقم الهاتف، كلمة المرور، PIN
+تسجيل الدخول بـ username + password + PIN مربوط بـ Firebase Auth
+البيانات من users/{uid}/...
+اجعل تسجيل الدخول محفوظ.
+projectId: ornate-camera-7w2pc
+Gemini 4 Hydrogen
+Ran for 1s
+Quota limits exceeded
+اكمل
+Gemini 4 Argon
+Ran for 12m 38s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم تحديث شاشة الدخول مع الحفاظ على تصميمها الأساسي بالكامل، وإضافة زر "المتابعة باستخدام Google" (بأيقونة Google الرسمية وخلفية بيضاء ونص أسود) وتحته الخط الفاصل "أو إنشاء حساب جديد" فوق حقل الاسم الكامل. عند الضغط على زر Google يتم تسجيل الدخول عبر Firebase Google Auth وإنشاء ملف تعريف المستخدم تلقائياً في users/{uid}/profile عند أول مرة والدخول مباشرةً للتطبيق دون طلب رمز PIN، مع ربط تسجيل الدخول الاعتيادي (username + password + PIN) بـ Firebase Auth وبيانات users/{uid}/... وحفظ جلسة الدخول تلقائياً.
+Add a logout button in the SettingsView component that invokes the signOutUser function and redirects the user back to the login screen.
+Gemini 4 Argon
+Ran for 4m 55s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+A logout button has been added to SettingsView (both in the top account header and in a dedicated logout section at the bottom of the settings page). Clicking it invokes signOutUser(), clears the active local session, and immediately redirects the user back to the login screen.
+Fix the errors in the app
+Gemini 4 Argon
+Ran for 2m 49s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إصلاح خطأ صلاحيات Firestore (Missing or insufficient permissions) عبر تحديث قواعد الأمان في firestore.rules ونشرها للسماح بمزود تسجيل الدخول بكلمة المرور (sign_in_provider == 'password') إلى جانب حسابات Google، بالإضافة إلى التأكد من إنشاء مستند المستخدم users/{uid} أولاً قبل تنفيذ أي عمليات تحديث عليه.
+نقل زر تبديل اللغة الى شاشة الدخول والى القائمة الجانبيه ضمن الاعدادات
+Gemini 4 Argon
+Ran for 2m 35s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم نقل زر تبديل اللغة من الشريط العلوي وإضافته في شاشة الدخول (LampLogin) وداخل القائمة الجانبية (NavigationDrawer وLeftSideDock) مباشرةً ضمن قسم الإعدادات.
+تصغير حقل الخطوات الفرعيه وحذف نص اضافه ونكتفي بالرمز
+Gemini 4 Argon
+Ran for 1m 51s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم تصغير حجم حقل إدخال الخطوات الفرعية في نافذة إضافة/تعديل المهمة، وحذف نص "إضافة" من الزر والاكتفاء برمز + فقط.
+اخفاء تنبيه جاري المزامنه
+والاكتفاء بتم الحفظ حسب نوع الحفظ مهمه او هدف
+اضافة تعريف مختصر ومعلومات عن المناسبات الاسلامية
+اضافة اصوات للتنبيهات وفيها تنبيهات اسلامية
+وايضا صوت الاذان عند مواعيد الصلاه
+اضافة مناطقة ومدن اخرى يمنيه في قسم المنطقة والتوقيت
+اضافة الموقع للتحديد التلقائي
+Gemini 4 Argon
+Ran for 16m 11s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إخفاء تنبيه «جاري المزامنة» واستبداله بإشعار حفظ مخصص حسب نوع الحفظ («تم حفظ المهمة ✓» أو «تم حفظ الهدف ✓»)، كما تمت إضافة تعريف مختصر ومعلومات تفصيلية والأعمال المستحبة لكافة المناسبات الإسلامية. كذلك أُضيفت أصوات تنبيهات إسلامية (تسبيح وتكبير والصلاة على النبي ﷺ) في الإعدادات مع تشغيل صوت الأذان تلقائياً عند مواعيد الصلاة، وتم إدراج جميع المدن والمحافظات اليمنية في قسم المنطقة والتوقيت مع زر لتحديد الموقع تلقائياً عبر GPS.
+اخفا نص اضهار العداد التلقائي والاكتفاء برمز المسبحه او السبحه بشكل واضح متحرك
+Gemini 4 Argon
+Ran for 1m 21s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إخفاء نص «إظهار العداد العائم» والاكتفاء بزر أيقونة المسبحة (📿) فقط بشكل بارز ومتحرك.
+اجعل زر المسبحه يمكن نقله او اخفائه واسكت الصوت تبعه عند تشغيل القران
+واجعل الصوت يكمل في الخلفيه وجعل قائمة التشغيل عائمة عند التنقل بين الصفحات ويمكن اخفائها
+Gemini 4 Argon
+Ran for 6m 37s
+
+Action history
+Here are key actions taken for the app:
+
+Built
+أصبح زر المسبحة العائم (📿) قابلاً للسحب والنقل إلى أي مكان في الشاشة أو إخفائه بالكامل، ويتم كتم صوت المسبحة تلقائياً أثناء تشغيل القرآن الكريم. كما يستمر صوت القرآن الكريم بالعمل في الخلفية مع شريط وقائمة تشغيل عائمة ترافقك عند التنقل بين الصفحات وتتيح لك اختيار السور وتغيير القارئ أو إخفاء المشغل دون إيقاف التلاوة.
+اصلح عداد التسبيح واجعل قائمة التشغيل قلبه للنقل
+Gemini 4 Argon
+Ran for 7m 37s
+Edited 1 file
+src/components/DraggableTasbeehWidget.tsx
+Edited 1 file
+src/components/FloatingQuranPlayer.tsx
+استبدل شاشة الدعم الفني ومعلومات المطور بهذا ال
+import BahrSoftPortfolio from './BahrSoftPortfolio';
+export default function App() {
+return (
+<BahrSoftPortfolio
+backButtonLabel="العودة للنظام"
+onBack={() => console.log('العودة للرئيسية')}
+/>
+);
+}
+Paste December 08, 2026 - 3:56AM
+
+Action history
+Here are key actions taken for the app:
+
+Built
+تم إصلاح عداد التسبيح العائم وجعل قائمة ومشغل القرآن العائم قابلاً للسحب والنقل إلى أي مكان في الشاشة، كما تم استبدال شاشة الدعم الفني ومعلومات المطور بشاشة BahrSoftPortfolio (بحر سوفت للأنظمة المحاسبية والإدارية — تطوير بلال البحري) مع زر «العودة للنظام».

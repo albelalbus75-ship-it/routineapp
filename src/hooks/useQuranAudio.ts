@@ -20,6 +20,8 @@ import {
   listOfflineSurahs,
   makeSurahManifestKey,
 } from '../utils/quranOfflineStorage';
+import { getStoredLanguage } from '../i18n/translations';
+import { setQuranPlayingMutedState } from '../utils/tasbeehFeedback';
 
 const RECITER_STORAGE_KEY = 'routineher_quran_reciter';
 const FAVORITE_RECITATIONS_KEY = 'routineher_quran_favorite_recitations';
@@ -296,11 +298,14 @@ export function useQuranAudio(): QuranAudioController {
         pendingSeekAyahRef.current = clampedAyah > 1 ? clampedAyah : null;
         void ensureSurahWeights(surahNum);
       } else if (!isOnline) {
+        const isEn = getStoredLanguage() === 'en';
         setIsPlaying(false);
         setIsBuffering(false);
         setIsPlayingOffline(false);
         setError(
-          'أنت غير متصل بالإنترنت، وهذه السورة غير محفوظة بعد. نزّلها عند توفر الإنترنت للاستماع بدون اتصال.'
+          isEn
+            ? 'You are offline and this surah is not saved locally yet. Download it while online for offline playback.'
+            : 'أنت غير متصل بالإنترنت، وهذه السورة غير محفوظة بعد. نزّلها عند توفر الإنترنت للاستماع بدون اتصال.'
         );
         return;
       } else if (ayahUrl) {
@@ -324,11 +329,16 @@ export function useQuranAudio(): QuranAudioController {
       audio.play().catch((err: unknown) => {
         if (playbackSeqRef.current !== seq) return;
         if (err instanceof DOMException && err.name === 'AbortError') return;
+        const isEn = getStoredLanguage() === 'en';
         setIsPlaying(false);
         setIsBuffering(false);
         setError(
           usingOffline
-            ? 'تعذر تشغيل الملف المحفوظ محلياً.'
+            ? isEn
+              ? 'Could not play the locally saved audio file.'
+              : 'تعذر تشغيل الملف المحفوظ محلياً.'
+            : isEn
+            ? 'Could not play recitation right now. Check your internet connection.'
             : 'تعذر تشغيل التلاوة حالياً، تأكد من اتصال الإنترنت.'
         );
       });
@@ -339,6 +349,39 @@ export function useQuranAudio(): QuranAudioController {
     },
     [ensureSurahWeights, preloadNextAyah, revokeActiveObjectUrl]
   );
+
+  const startPlaybackRef = useRef(startPlayback);
+  useEffect(() => {
+    startPlaybackRef.current = startPlayback;
+  }, [startPlayback]);
+
+  // كتم صوت المسبحة تلقائياً أثناء تشغيل تلاوة القرآن الكريم
+  useEffect(() => {
+    setQuranPlayingMutedState(isPlaying);
+    return () => {
+      if (!isPlaying) setQuranPlayingMutedState(false);
+    };
+  }, [isPlaying]);
+
+  // دعم تشغيل الصوت في الخلفية عبر Media Session API
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (playingSurahNumber === null) {
+      navigator.mediaSession.playbackState = 'none';
+      return;
+    }
+
+    const surahMeta =
+      ALL_114_SURAHS.find((s) => s.number === playingSurahNumber) ?? ALL_114_SURAHS[0];
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `سورة ${surahMeta.name} (${surahMeta.englishName})`,
+        artist: reciter.name,
+        album: 'القرآن الكريم',
+      });
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+    } catch {}
+  }, [playingSurahNumber, reciter.name, isPlaying]);
 
   useEffect(() => {
     const audio = new Audio();
@@ -351,10 +394,12 @@ export function useQuranAudio(): QuranAudioController {
 
     const handlePlay = () => {
       setIsPlaying(true);
+      setQuranPlayingMutedState(true);
       setError(null);
     };
     const handlePause = () => {
       setIsPlaying(false);
+      setQuranPlayingMutedState(false);
     };
     const handleWaiting = () => setIsBuffering(true);
     const handleCanPlay = () => setIsBuffering(false);
@@ -399,7 +444,8 @@ export function useQuranAudio(): QuranAudioController {
         pendingSeekAyahRef.current = null;
         ensureSurahWeights(surahNum).then((weights) => {
           if (!weights || weights.length === 0 || !audioRef.current) return;
-          const prevCumulative = seekAyah >= 2 ? weights[Math.min(seekAyah - 2, weights.length - 1)] : 0;
+          const prevCumulative =
+            seekAyah >= 2 ? weights[Math.min(seekAyah - 2, weights.length - 1)] : 0;
           audioRef.current.currentTime = Math.max(0, Math.min(dur - 0.5, prevCumulative * dur));
         });
       }
@@ -407,9 +453,15 @@ export function useQuranAudio(): QuranAudioController {
 
     const handleError = () => {
       if (!audio.getAttribute('src')) return;
+      const isEn = getStoredLanguage() === 'en';
       setIsPlaying(false);
+      setQuranPlayingMutedState(false);
       setIsBuffering(false);
-      setError('تعذر تحميل الملف الصوتي، جرّب قارئاً آخر أو تحقق من الاتصال.');
+      setError(
+        isEn
+          ? 'Could not load audio file. Try another reciter or check your connection.'
+          : 'تعذر تحميل الملف الصوتي، جرّب قارئاً آخر أو تحقق من الاتصال.'
+      );
     };
 
     const handleEnded = () => {
@@ -418,6 +470,7 @@ export function useQuranAudio(): QuranAudioController {
 
       if (!currentSurah) {
         setIsPlaying(false);
+        setQuranPlayingMutedState(false);
         return;
       }
 
@@ -425,18 +478,19 @@ export function useQuranAudio(): QuranAudioController {
         const meta = ALL_114_SURAHS.find((s) => s.number === currentSurah);
         const maxAyahs = meta?.numberOfAyahs ?? 1;
         if (currentAyah < maxAyahs) {
-          void startPlayback(currentSurah, currentAyah + 1, reciterIdRef.current, true);
+          void startPlaybackRef.current(currentSurah, currentAyah + 1, reciterIdRef.current, true);
           return;
         }
         if (repeatRef.current) {
-          void startPlayback(currentSurah, 1, reciterIdRef.current, true);
+          void startPlaybackRef.current(currentSurah, 1, reciterIdRef.current, true);
           return;
         }
         if (currentSurah < 114) {
-          void startPlayback(currentSurah + 1, 1, reciterIdRef.current, false);
+          void startPlaybackRef.current(currentSurah + 1, 1, reciterIdRef.current, false);
           return;
         }
         setIsPlaying(false);
+        setQuranPlayingMutedState(false);
         return;
       }
 
@@ -449,9 +503,10 @@ export function useQuranAudio(): QuranAudioController {
       }
 
       if (currentSurah < 114) {
-        void startPlayback(currentSurah + 1, 1, reciterIdRef.current, false);
+        void startPlaybackRef.current(currentSurah + 1, 1, reciterIdRef.current, false);
       } else {
         setIsPlaying(false);
+        setQuranPlayingMutedState(false);
       }
     };
 
@@ -464,12 +519,36 @@ export function useQuranAudio(): QuranAudioController {
     audio.addEventListener('error', handleError);
     audio.addEventListener('ended', handleEnded);
 
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler('play', () => {
+          audio.play().catch(() => {});
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          audio.pause();
+        });
+        navigator.mediaSession.setActionHandler('nexttrack', () => {
+          const s = playingSurahRef.current;
+          if (s && s < 114) {
+            void startPlaybackRef.current(s + 1, 1, reciterIdRef.current, false);
+          }
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', () => {
+          const s = playingSurahRef.current;
+          if (s && s > 1) {
+            void startPlaybackRef.current(s - 1, 1, reciterIdRef.current, false);
+          }
+        });
+      } catch {}
+    }
+
     return () => {
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
       preloader.removeAttribute('src');
       revokeActiveObjectUrl();
+      setQuranPlayingMutedState(false);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('waiting', handleWaiting);
@@ -479,7 +558,7 @@ export function useQuranAudio(): QuranAudioController {
       audio.removeEventListener('error', handleError);
       audio.removeEventListener('ended', handleEnded);
     };
-  }, [ensureSurahWeights, revokeActiveObjectUrl, startPlayback]);
+  }, [ensureSurahWeights, revokeActiveObjectUrl]);
 
   const selectReciter = useCallback(
     (reciterId: string) => {
@@ -555,7 +634,8 @@ export function useQuranAudio(): QuranAudioController {
 
       if (audio.paused) {
         audio.play().catch(() => {
-          setError('تعذر استئناف التلاوة.');
+          const isEn = getStoredLanguage() === 'en';
+          setError(isEn ? 'Could not resume recitation.' : 'تعذر استئناف التلاوة.');
         });
       } else {
         audio.pause();
@@ -669,7 +749,12 @@ export function useQuranAudio(): QuranAudioController {
       if (downloadControllersRef.current.has(key)) return false;
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('يتطلب تنزيل السورة اتصالاً بالإنترنت أولاً.');
+        const isEn = getStoredLanguage() === 'en';
+        setError(
+          isEn
+            ? 'Downloading a surah requires an internet connection.'
+            : 'يتطلب تنزيل السورة اتصالاً بالإنترنت أولاً.'
+        );
         return false;
       }
 
@@ -698,7 +783,12 @@ export function useQuranAudio(): QuranAudioController {
         return true;
       } catch (err: unknown) {
         if (!(err instanceof DOMException && err.name === 'AbortError')) {
-          setError(`تعذر تنزيل سورة ${surahMeta.name}. تأكد من الاتصال بالإنترنت أو المساحة المتوفرة.`);
+          const isEn = getStoredLanguage() === 'en';
+          setError(
+            isEn
+              ? `Could not download Surah ${surahMeta.englishName}. Check your connection or storage space.`
+              : `تعذر تنزيل سورة ${surahMeta.name}. تأكد من الاتصال بالإنترنت أو المساحة المتوفرة.`
+          );
         }
         return false;
       } finally {
@@ -737,7 +827,12 @@ export function useQuranAudio(): QuranAudioController {
       }
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('يتطلب التنزيل الجماعي اتصالاً بالإنترنت.');
+        const isEn = getStoredLanguage() === 'en';
+        setError(
+          isEn
+            ? 'Batch download requires an internet connection.'
+            : 'يتطلب التنزيل الجماعي اتصالاً بالإنترنت.'
+        );
         return;
       }
 
@@ -812,7 +907,12 @@ export function useQuranAudio(): QuranAudioController {
             });
             break;
           }
-          setError(`توقف التنزيل عند سورة ${meta.name} بسبب انقطاع الاتصال.`);
+          const isEn = getStoredLanguage() === 'en';
+          setError(
+            isEn
+              ? `Download stopped at Surah ${meta.englishName} due to connection interruption.`
+              : `توقف التنزيل عند سورة ${meta.name} بسبب انقطاع الاتصال.`
+          );
           setDownloadingProgress((prev) => {
             const copy = { ...prev };
             delete copy[key];

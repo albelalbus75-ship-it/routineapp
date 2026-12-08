@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Compass, RotateCw } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Gender } from '../types/routine';
 
 interface QiblaCompassViewProps {
@@ -7,6 +8,7 @@ interface QiblaCompassViewProps {
 }
 
 export function QiblaCompassView({ gender = 'male' }: QiblaCompassViewProps) {
+  const { isEn, tr } = useLanguage();
   const [heading, setHeading] = useState(0);
   const qiblaBearing = 148; // Mecca direction approximation from region
 
@@ -20,22 +22,32 @@ export function QiblaCompassView({ gender = 'male' }: QiblaCompassViewProps) {
     <div className="space-y-6 max-w-xl mx-auto text-center">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          بوصلة القبلة 🧭
+          {tr('بوصلة القبلة 🧭', 'Qibla Compass 🧭')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          {gender === 'male'
-            ? 'حدّد اتجاه الكعبة المشرفة بدقة أينما كنت.'
-            : 'حدّدي اتجاه الكعبة المشرفة بدقة أينما كنتِ.'}
+          {isEn
+            ? 'Find the direction of the Sacred Kaaba accurately wherever you are.'
+            : gender === 'male'
+              ? 'حدّد اتجاه الكعبة المشرفة بدقة أينما كنت.'
+              : 'حدّدي اتجاه الكعبة المشرفة بدقة أينما كنتِ.'}
         </p>
       </div>
 
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-8 flex flex-col items-center shadow-sm">
         <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full border-4 border-[#9F7AEA]/30 flex items-center justify-center bg-[#F8F2F6] dark:bg-[#1E1624]">
           {/* Compass Rose directions */}
-          <span className="absolute top-3 text-xs font-bold text-[#9F7AEA]">N (شمال)</span>
-          <span className="absolute bottom-3 text-xs font-bold text-[#5B6472]">S (جنوب)</span>
-          <span className="absolute right-3 text-xs font-bold text-[#5B6472]">E (شرق)</span>
-          <span className="absolute left-3 text-xs font-bold text-[#5B6472]">W (غرب)</span>
+          <span className="absolute top-3 text-xs font-bold text-[#9F7AEA]">
+            {tr('N (شمال)', 'N')}
+          </span>
+          <span className="absolute bottom-3 text-xs font-bold text-[#5B6472]">
+            {tr('S (جنوب)', 'S')}
+          </span>
+          <span className="absolute right-3 text-xs font-bold text-[#5B6472]">
+            {tr('E (شرق)', 'E')}
+          </span>
+          <span className="absolute left-3 text-xs font-bold text-[#5B6472]">
+            {tr('W (غرب)', 'W')}
+          </span>
 
           {/* Rotating Qibla Arrow */}
           <div
@@ -61,7 +73,7 @@ export function QiblaCompassView({ gender = 'male' }: QiblaCompassViewProps) {
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#6B46C1] px-5 py-2.5 text-xs font-medium text-white hover:opacity-90 transition-opacity"
         >
           <RotateCw className="h-4 w-4" />
-          <span>محاكاة دوران الجهاز</span>
+          <span>{tr('محاكاة دوران الجهاز', 'Simulate Device Rotation')}</span>
         </button>
       </div>
 
@@ -71,9 +83,11 @@ export function QiblaCompassView({ gender = 'male' }: QiblaCompassViewProps) {
           {qiblaBearing}°
         </p>
         <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-          {gender === 'male'
-            ? 'زاوية اتجاه القبلة بالنسبة للشمال الجغرافي. ضع الهاتف أفقياً للحصول على أفضل نتيجة.'
-            : 'زاوية اتجاه القبلة بالنسبة للشمال الجغرافي. ضعي الهاتف أفقياً للحصول على أفضل نتيجة.'}
+          {isEn
+            ? 'Qibla angle relative to true north. Hold your device flat for best accuracy.'
+            : gender === 'male'
+              ? 'زاوية اتجاه القبلة بالنسبة للشمال الجغرافي. ضع الهاتف أفقياً للحصول على أفضل نتيجة.'
+              : 'زاوية اتجاه القبلة بالنسبة للشمال الجغرافي. ضعي الهاتف أفقياً للحصول على أفضل نتيجة.'}
         </p>
       </div>
     </div>

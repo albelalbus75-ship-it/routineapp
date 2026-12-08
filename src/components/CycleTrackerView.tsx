@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  Calendar as CalendarIcon,
   ChevronRight,
   ChevronLeft,
   BarChart2,
@@ -9,11 +8,8 @@ import {
   Droplets,
   Check,
   Edit3,
-  X,
-  Heart,
-  Sparkles,
-  Flame,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { CycleSettings } from '../types/routine';
 
 export type CyclePhaseType = 'MENSTRUAL' | 'FOLLICULAR' | 'OVULATION' | 'LUTEAL';
@@ -77,16 +73,55 @@ const PHASE_RECS: Record<CyclePhaseType, PhaseInfo> = {
   },
 };
 
+const PHASE_RECS_EN: Record<CyclePhaseType, PhaseInfo> = {
+  MENSTRUAL: {
+    ...PHASE_RECS.MENSTRUAL,
+    title: 'Menstrual Phase',
+    subtitle: 'Listen to your body and go gentle 🌸',
+    workout: 'Light yoga or a 15-min walk — avoid intense workouts',
+    nutrition: 'Iron-rich foods (spinach, lentils, lean meat) + extra water',
+    skincare: 'Deep hydration — skip harsh exfoliants if skin feels sensitive',
+    selfCare: 'Warm compress, quality sleep, 10 minutes of mindfulness',
+  },
+  FOLLICULAR: {
+    ...PHASE_RECS.FOLLICULAR,
+    title: 'Follicular Phase',
+    subtitle: 'Your energy is rising steadily ✨',
+    workout: 'Higher-intensity workouts (HIIT, cardio, weights) — harness your energy',
+    nutrition: 'Adequate protein + colorful veggies + whole grains',
+    skincare: 'Great window for gentle exfoliation and active treatments',
+    selfCare: 'Start a new project, connect socially, learn something inspiring',
+  },
+  OVULATION: {
+    ...PHASE_RECS.OVULATION,
+    title: 'Ovulatory Phase',
+    subtitle: 'Peak vitality and confidence 🌟',
+    workout: 'Peak physical performance — strength training, HIIT, challenges',
+    nutrition: 'Antioxidants + lean protein + omega-3 rich foods',
+    skincare: 'Skin is glowing — stick to your steady daily routine',
+    selfCare: 'Key meetings, communication, uplifting group activities',
+  },
+  LUTEAL: {
+    ...PHASE_RECS.LUTEAL,
+    title: 'Luteal Phase',
+    subtitle: 'Slow down and prepare for rest 🍂',
+    workout: 'Moderate movement (pilates, walking, light weights)',
+    nutrition: 'Magnesium sources (dark chocolate, nuts) + ease up on caffeine',
+    skincare: 'Slightly oilier skin — gentle cleansing and light moisturizer',
+    selfCare: 'Reflection, journaling, early bedtime, cozy home activities',
+  },
+};
+
 const COMMON_SYMPTOMS = [
-  { key: 'cramps', label: 'تقلصات' },
-  { key: 'headache', label: 'صداع' },
-  { key: 'backpain', label: 'ألم الظهر' },
-  { key: 'bloating', label: 'انتفاخ' },
-  { key: 'fatigue', label: 'تعب' },
-  { key: 'acne', label: 'حبوب' },
-  { key: 'mood', label: 'تقلب مزاج' },
-  { key: 'cravings', label: 'اشتهاء طعام' },
-  { key: 'insomnia', label: 'أرق' },
+  { key: 'cramps', labelAr: 'تقلصات', labelEn: 'Cramps' },
+  { key: 'headache', labelAr: 'صداع', labelEn: 'Headache' },
+  { key: 'backpain', labelAr: 'ألم الظهر', labelEn: 'Back Pain' },
+  { key: 'bloating', labelAr: 'انتفاخ', labelEn: 'Bloating' },
+  { key: 'fatigue', labelAr: 'تعب', labelEn: 'Fatigue' },
+  { key: 'acne', labelAr: 'حبوب', labelEn: 'Breakouts' },
+  { key: 'mood', labelAr: 'تقلب مزاج', labelEn: 'Mood Swings' },
+  { key: 'cravings', labelAr: 'اشتهاء طعام', labelEn: 'Cravings' },
+  { key: 'insomnia', labelAr: 'أرق', labelEn: 'Insomnia' },
 ];
 
 interface CycleTrackerViewProps {
@@ -95,6 +130,7 @@ interface CycleTrackerViewProps {
 }
 
 export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps) {
+  const { isEn, tr } = useLanguage();
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [isOngoing, setIsOngoing] = useState(false);
@@ -110,10 +146,19 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
-  const monthNames = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-  ];
+  const monthNames = isEn
+    ? [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ]
+    : [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+      ];
+
+  const weekHeaders = isEn
+    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    : ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
   // Calculations based on last period start and cycle length
   const prediction = useMemo(() => {
@@ -141,7 +186,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
     };
   }, [cycle]);
 
-  const activePhaseInfo = PHASE_RECS[prediction.phase];
+  const activePhaseInfo = (isEn ? PHASE_RECS_EN : PHASE_RECS)[prediction.phase];
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(year, month - 1, 1));
@@ -186,16 +231,23 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
     return days;
   }, [year, month]);
 
+  const PrevIcon = isEn ? ChevronLeft : ChevronRight;
+  const NextIcon = isEn ? ChevronRight : ChevronLeft;
+  const dateLocale = isEn ? 'en-US' : 'ar-SA';
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto pb-24">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8]">
-            تتبع الدورة والصحة الشهرية 🌙
+            {tr('تتبع الدورة والصحة الشهرية 🌙', 'Cycle & Monthly Wellness 🌙')}
           </h1>
           <p className="mt-1 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            تابعي طور دورتكِ الحالية، الإحصائيات، وتوصيات العناية المتناغمة مع جسمك.
+            {tr(
+              'تابعي طور دورتكِ الحالية، الإحصائيات، وتوصيات العناية المتناغمة مع جسمك.',
+              'Track your current cycle phase, insights, and wellness tips tailored to your body.'
+            )}
           </p>
         </div>
 
@@ -206,7 +258,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             className="flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-4 py-2.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-sm hover:bg-black/5 transition-all"
           >
             <BarChart2 className="h-4 w-4 text-[#6B2D5C]" />
-            <span>الإحصائيات</span>
+            <span>{tr('الإحصائيات', 'Insights')}</span>
           </button>
           <button
             type="button"
@@ -214,7 +266,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             className="flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-4 py-2.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-sm hover:bg-black/5 transition-all"
           >
             <Settings className="h-4 w-4 text-[#6B2D5C]" />
-            <span>الإعدادات</span>
+            <span>{tr('الإعدادات', 'Settings')}</span>
           </button>
         </div>
       </div>
@@ -239,7 +291,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             </div>
             <div>
               <span className="text-xs font-bold" style={{ color: activePhaseInfo.color }}>
-                المرحلة الحالية
+                {tr('المرحلة الحالية', 'Current Phase')}
               </span>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181D24] dark:text-[#F1F4F8]">
                 {activePhaseInfo.title}
@@ -255,14 +307,18 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
               <span className="block font-mono text-2xl font-bold" style={{ color: activePhaseInfo.color }}>
                 {prediction.dayOfCycle}
               </span>
-              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">يوم الدورة</span>
+              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr('يوم الدورة', 'Cycle Day')}
+              </span>
             </div>
             <div className="h-8 w-[1px] bg-black/10 dark:bg-white/10" />
             <div className="text-center">
               <span className="block font-mono text-2xl font-bold" style={{ color: activePhaseInfo.color }}>
                 {prediction.daysUntilNext}
               </span>
-              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">يوم للدورة القادمة</span>
+              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr('يوم للدورة القادمة', 'Days to Next')}
+              </span>
             </div>
           </div>
         </div>
@@ -271,29 +327,37 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
       {/* 2. Phase Recommendations */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 sm:p-8 space-y-6 shadow-sm">
         <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          توصيات هذا الطور المخصصة 💡
+          {tr('توصيات هذا الطور المخصصة 💡', 'Personalized Phase Recommendations 💡')}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="rounded-2xl p-4 bg-[#F7F8FA] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] space-y-1.5">
-            <span className="text-xs font-bold text-[#6B2D5C] dark:text-[#DBA3CE]">🏋️‍♀️ الرياضة والطاقة</span>
+            <span className="text-xs font-bold text-[#6B2D5C] dark:text-[#DBA3CE]">
+              {tr('🏋️‍♀️ الرياضة والطاقة', '🏋️‍♀️ Movement & Energy')}
+            </span>
             <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
               {activePhaseInfo.workout}
             </p>
           </div>
           <div className="rounded-2xl p-4 bg-[#F7F8FA] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] space-y-1.5">
-            <span className="text-xs font-bold text-[#2B644D] dark:text-[#8CD2B3]">🥗 التغذية والدعم</span>
+            <span className="text-xs font-bold text-[#2B644D] dark:text-[#8CD2B3]">
+              {tr('🥗 التغذية والدعم', '🥗 Nutrition & Support')}
+            </span>
             <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
               {activePhaseInfo.nutrition}
             </p>
           </div>
           <div className="rounded-2xl p-4 bg-[#F7F8FA] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] space-y-1.5">
-            <span className="text-xs font-bold text-[#B3396A] dark:text-[#F29CBE]">💆‍♀️ العناية بالبشرة</span>
+            <span className="text-xs font-bold text-[#B3396A] dark:text-[#F29CBE]">
+              {tr('💆‍♀️ العناية بالبشرة', '💆‍♀️ Skincare')}
+            </span>
             <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
               {activePhaseInfo.skincare}
             </p>
           </div>
           <div className="rounded-2xl p-4 bg-[#F7F8FA] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] space-y-1.5">
-            <span className="text-xs font-bold text-[#3B82F6] dark:text-[#93C5FD]">🌸 العناية الذاتية</span>
+            <span className="text-xs font-bold text-[#3B82F6] dark:text-[#93C5FD]">
+              {tr('🌸 العناية الذاتية', '🌸 Self-Care')}
+            </span>
             <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
               {activePhaseInfo.selfCare}
             </p>
@@ -311,29 +375,27 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             <button
               type="button"
               onClick={handlePrevMonth}
+              aria-label={tr('الشهر السابق', 'Previous month')}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] hover:bg-black/5 text-[#181D24] dark:text-[#F1F4F8]"
             >
-              <ChevronRight className="h-4 w-4" />
+              <PrevIcon className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={handleNextMonth}
+              aria-label={tr('الشهر التالي', 'Next month')}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] hover:bg-black/5 text-[#181D24] dark:text-[#F1F4F8]"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <NextIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Days of Week Header */}
         <div className="grid grid-cols-7 text-center text-xs font-bold text-[#5B6472] dark:text-[#9BA4B2] pb-2">
-          <span>أحد</span>
-          <span>إثنين</span>
-          <span>ثلاثاء</span>
-          <span>أربعاء</span>
-          <span>خميس</span>
-          <span>جمعة</span>
-          <span>سبت</span>
+          {weekHeaders.map((day) => (
+            <span key={day}>{day}</span>
+          ))}
         </div>
 
         {/* Calendar Grid */}
@@ -374,15 +436,15 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
         <div className="flex flex-wrap items-center justify-center gap-6 pt-2 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-[#E57373]" />
-            <span>أيام الحيض</span>
+            <span>{tr('أيام الحيض', 'Period Days')}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-[#81C784]" />
-            <span>فترة الخصوبة</span>
+            <span>{tr('فترة الخصوبة', 'Fertile Window')}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-[#FFB74D]" />
-            <span>يوم التبويض</span>
+            <span>{tr('يوم التبويض', 'Ovulation Day')}</span>
           </div>
         </div>
       </section>
@@ -396,7 +458,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             className="w-full flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-[#E57373] text-white font-display text-sm font-bold shadow-lg hover:opacity-90 transition-all"
           >
             <Check className="h-5 w-5" />
-            <span>إنهاء الحيض اليوم</span>
+            <span>{tr('إنهاء الحيض اليوم', 'End Period Today')}</span>
           </button>
         ) : (
           <button
@@ -405,7 +467,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
             className="w-full flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-[#E57373] text-white font-display text-sm font-bold shadow-lg hover:opacity-90 transition-all"
           >
             <Droplets className="h-5 w-5" />
-            <span>🌹 بدء الحيض اليوم</span>
+            <span>{tr('🌹 بدء الحيض اليوم', '🌹 Log Period Start Today')}</span>
           </button>
         )}
 
@@ -415,7 +477,9 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
           className="w-full flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] text-[#181D24] dark:text-[#F1F4F8] font-display text-sm font-bold shadow-sm hover:bg-black/5 transition-all"
         >
           <Edit3 className="h-5 w-5 text-[#6B2D5C]" />
-          <span>تسجيل أعراض اليوم ({selectedDate.toLocaleDateString('ar-SA')})</span>
+          <span>
+            {tr('تسجيل أعراض اليوم', 'Log Symptoms')} ({selectedDate.toLocaleDateString(dateLocale)})
+          </span>
         </button>
       </div>
 
@@ -425,20 +489,20 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-5 shadow-2xl border border-[#E6E8EC] dark:border-[#262C34]">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                تسجيل أعراض {selectedDate.toLocaleDateString('ar-SA')}
+                {tr('تسجيل أعراض', 'Log Symptoms for')} {selectedDate.toLocaleDateString(dateLocale)}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowLogSymptoms(false)}
                 className="text-[#5B6472] hover:underline"
               >
-                إلغاء
+                {tr('إلغاء', 'Cancel')}
               </button>
             </div>
 
             <div className="space-y-3">
               <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-                اختر الأعراض الملاحظة
+                {tr('اختر الأعراض الملاحظة', 'Select Observed Symptoms')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {COMMON_SYMPTOMS.map((sym) => {
@@ -454,13 +518,15 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
                             : [...tempSymptoms, sym.key]
                         );
                       }}
-                      className={`p-2.5 rounded-xl text-xs font-semibold border text-right transition-all ${
+                      className={`p-2.5 rounded-xl text-xs font-semibold border ${
+                        isEn ? 'text-left' : 'text-right'
+                      } transition-all ${
                         isChecked
                           ? 'bg-[#6B2D5C] text-white border-[#6B2D5C]'
                           : 'bg-[#F7F8FA] dark:bg-[#12161A] text-[#181D24] dark:text-[#F1F4F8] border-[#CBD2DC] dark:border-[#38414E]'
                       }`}
                     >
-                      {sym.label}
+                      {tr(sym.labelAr, sym.labelEn)}
                     </button>
                   );
                 })}
@@ -468,13 +534,16 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
 
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1 mt-3">
-                  ملاحظات إضافية
+                  {tr('ملاحظات إضافية', 'Additional Notes')}
                 </label>
                 <textarea
                   value={tempNotes}
                   onChange={(e) => setTempNotes(e.target.value)}
                   rows={2}
-                  placeholder="أي ملاحظات أخرى عن حالتك الصحية اليوم..."
+                  placeholder={tr(
+                    'أي ملاحظات أخرى عن حالتك الصحية اليوم...',
+                    'Any notes about how you feel today...'
+                  )}
                   className="w-full rounded-xl border border-[#CBD2DC] dark:border-[#38414E] bg-[#F7F8FA] dark:bg-[#12161A] p-3 text-xs text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
                 />
               </div>
@@ -486,14 +555,14 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
                 onClick={() => setShowLogSymptoms(false)}
                 className="px-4 py-2 rounded-xl text-xs font-medium text-[#5B6472]"
               >
-                تراجع
+                {tr('تراجع', 'Cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveSymptoms}
                 className="px-5 py-2.5 rounded-xl bg-[#6B2D5C] text-white text-xs font-semibold shadow-md hover:bg-[#552349]"
               >
-                حفظ الأعراض
+                {tr('حفظ الأعراض', 'Save Symptoms')}
               </button>
             </div>
           </div>
@@ -505,20 +574,32 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-5 shadow-2xl border border-[#E6E8EC] dark:border-[#262C34]">
             <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              📊 إحصائيات دورتك الشهرية
+              {tr('📊 إحصائيات دورتك الشهرية', '📊 Cycle Insights')}
             </h3>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between py-2 border-b border-[#EEF0F3] dark:border-[#242A33]">
-                <span className="text-[#5B6472] dark:text-[#9BA4B2]">متوسط طول الدورة</span>
-                <span className="font-mono font-bold text-[#181D24] dark:text-[#F1F4F8]">{cycle.cycleLengthDays} يوم</span>
+                <span className="text-[#5B6472] dark:text-[#9BA4B2]">
+                  {tr('متوسط طول الدورة', 'Average Cycle Length')}
+                </span>
+                <span className="font-mono font-bold text-[#181D24] dark:text-[#F1F4F8]">
+                  {cycle.cycleLengthDays} {tr('يوم', 'days')}
+                </span>
               </div>
               <div className="flex justify-between py-2 border-b border-[#EEF0F3] dark:border-[#242A33]">
-                <span className="text-[#5B6472] dark:text-[#9BA4B2]">متوسط طول الحيض</span>
-                <span className="font-mono font-bold text-[#181D24] dark:text-[#F1F4F8]">{cycle.periodLengthDays} يوم</span>
+                <span className="text-[#5B6472] dark:text-[#9BA4B2]">
+                  {tr('متوسط طول الحيض', 'Average Period Length')}
+                </span>
+                <span className="font-mono font-bold text-[#181D24] dark:text-[#F1F4F8]">
+                  {cycle.periodLengthDays} {tr('يوم', 'days')}
+                </span>
               </div>
               <div className="flex justify-between py-2 border-b border-[#EEF0F3] dark:border-[#242A33]">
-                <span className="text-[#5B6472] dark:text-[#9BA4B2]">الانتظام</span>
-                <span className="font-bold text-[#2B644D]">✅ منتظمة</span>
+                <span className="text-[#5B6472] dark:text-[#9BA4B2]">
+                  {tr('الانتظام', 'Regularity')}
+                </span>
+                <span className="font-bold text-[#2B644D]">
+                  {tr('✅ منتظمة', '✅ Regular')}
+                </span>
               </div>
             </div>
             <button
@@ -526,7 +607,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
               onClick={() => setShowInsights(false)}
               className="w-full min-h-[40px] rounded-xl bg-[#E6E8EC] dark:bg-[#262C34] text-xs font-medium text-[#181D24] dark:text-[#F1F4F8]"
             >
-              إغلاق
+              {tr('إغلاق', 'Close')}
             </button>
           </div>
         </div>
@@ -537,12 +618,12 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-5 shadow-2xl border border-[#E6E8EC] dark:border-[#262C34]">
             <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              ⚙️ إعدادات الدورة الشهرية
+              {tr('⚙️ إعدادات الدورة الشهرية', '⚙️ Cycle Settings')}
             </h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                  طول الدورة (أيام)
+                  {tr('طول الدورة (أيام)', 'Cycle Length (days)')}
                 </label>
                 <input
                   type="number"
@@ -555,7 +636,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                  طول الحيض (أيام)
+                  {tr('طول الحيض (أيام)', 'Period Length (days)')}
                 </label>
                 <input
                   type="number"
@@ -572,7 +653,7 @@ export function CycleTrackerView({ cycle, onUpdateCycle }: CycleTrackerViewProps
               onClick={() => setShowSettings(false)}
               className="w-full min-h-[44px] rounded-xl bg-[#6B2D5C] text-white text-xs font-bold hover:bg-[#552349]"
             >
-              حفظ الإعدادات
+              {tr('حفظ الإعدادات', 'Save Settings')}
             </button>
           </div>
         </div>

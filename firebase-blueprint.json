@@ -1,0 +1,674 @@
+{
+  "entities": {
+    "UserDocument": {
+      "title": "UserDocument",
+      "description": "الملف الشخصي وتفضيلات المستخدم وإعدادات التصنيفات والدورة الخاصة بحساب routineapp",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "معرّف المستخدم المطابق لـ Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "الاسم المعروض للمستخدم"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 50,
+          "description": "اسم المستخدم الاختياري"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female"],
+          "description": "هوية الحساب والسمة"
+        },
+        "accountSetupCompleted": {
+          "type": "boolean",
+          "description": "هل اكتمل إعداد الحساب"
+        },
+        "age": {
+          "type": "integer",
+          "description": "العمر"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "المدينة"
+        },
+        "skinType": {
+          "type": "string",
+          "enum": ["normal", "dry", "oily", "combination", "sensitive"],
+          "description": "نوع البشرة"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["maintain", "glow", "fitness", "focus", "balance"],
+          "description": "الهدف اليومي الرئيسي"
+        },
+        "wakeUpTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "description": "وقت الاستيقاظ بصيغة HH:mm"
+        },
+        "sleepTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "description": "وقت النوم بصيغة HH:mm"
+        },
+        "cycleTrackingEnabled": {
+          "type": "boolean",
+          "description": "تفعيل تتبع الدورة"
+        },
+        "preferences": {
+          "type": "object",
+          "description": "تفضيلات التطبيق وهدف الماء والتذكيرات"
+        },
+        "cycle": {
+          "type": "object",
+          "description": "إعدادات الدورة الشهرية"
+        },
+        "categories": {
+          "type": "object",
+          "description": "تصنيفات الروتين المخصصة والافتراضية"
+        },
+        "seededDefaults": {
+          "type": "boolean",
+          "description": "حماية لعدم تكرار التهيئة الافتراضية"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "وقت إنشاء المستند على الخادم"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "وقت آخر تحديث على الخادم"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "username",
+        "gender",
+        "accountSetupCompleted",
+        "age",
+        "city",
+        "skinType",
+        "goal",
+        "wakeUpTime",
+        "sleepTime",
+        "cycleTrackingEnabled",
+        "preferences",
+        "cycle",
+        "categories",
+        "seededDefaults",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateContact": {
+      "title": "PrivateContact",
+      "description": "بيانات التواصل الحساسة المعزولة للمالك فقط",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "phone", "createdAt", "updatedAt"]
+    },
+    "RoutineItem": {
+      "title": "RoutineItem",
+      "description": "مهمة أو روتين يومي ضمن جدول المستخدم",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "block": {
+          "type": "string",
+          "enum": ["morning", "midday", "evening"]
+        },
+        "scheduledTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "iconName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "daysOfWeek": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "id",
+        "title",
+        "category",
+        "block",
+        "scheduledTime",
+        "durationMinutes",
+        "iconName",
+        "enabled",
+        "order",
+        "daysOfWeek",
+        "steps",
+        "notes",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "السجل اليومي للماء وإنجاز المهام والمزاج والتأمل ليوم محدد",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "completedRoutineIds": {
+          "type": "array"
+        },
+        "skippedRoutineIds": {
+          "type": "array"
+        },
+        "postponedRoutineIds": {
+          "type": "array"
+        },
+        "completedTimestamps": {
+          "type": "object"
+        },
+        "completedStepIds": {
+          "type": "object"
+        },
+        "waterGlasses": {
+          "type": "integer"
+        },
+        "waterGoal": {
+          "type": "integer"
+        },
+        "mood": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "energyLevel": {
+          "type": "integer"
+        },
+        "reflection": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "dateKey",
+        "completedRoutineIds",
+        "skippedRoutineIds",
+        "postponedRoutineIds",
+        "completedTimestamps",
+        "completedStepIds",
+        "waterGlasses",
+        "waterGoal",
+        "reflection",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "سجل التمارين الرياضية المنجزة",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "exerciseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "exerciseName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "library": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "muscleGroup": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "completedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "id",
+        "date",
+        "exerciseId",
+        "exerciseName",
+        "library",
+        "muscleGroup",
+        "durationSec",
+        "calories",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FocusSessionLog": {
+      "title": "FocusSessionLog",
+      "description": "سجل جلسات التركيز بومودورو",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "routineId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "routineTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["focus", "break"]
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "completedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "id",
+        "date",
+        "routineTitle",
+        "mode",
+        "durationMinutes",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "تدوينات اليوميات والامتنان",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "mood": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "gratitude1": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "gratitude2": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "gratitude3": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "reflection": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 3000
+        },
+        "clientCreatedAt": {
+          "type": "number"
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "mood",
+        "gratitude1",
+        "gratitude2",
+        "gratitude3",
+        "reflection",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SelfCareActivity": {
+      "title": "SelfCareActivity",
+      "description": "أنشطة العناية الذاتية اليومية",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "category": {
+          "type": "string",
+          "enum": ["MIND", "BODY", "SOUL", "SOCIAL", "HOBBY"]
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "id",
+        "date",
+        "title",
+        "emoji",
+        "category",
+        "completed",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "ملف تعريف المستخدم الأساسي في users/{uid}/profile/main",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["female", "male"]
+        },
+        "accountSetupCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "username",
+        "gender",
+        "accountSetupCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserDocument" },
+      "description": "مستند المستخدم الرئيسي والتفضيلات وإعدادات الدورة والتصنيفات"
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfileDoc" },
+      "description": "ملف تعريف المستخدم الأساسي الذي يتم إنشاؤه تلقائياً عند أول دخول"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateContact" },
+      "description": "معلومات الاتصال الشخصية المعزولة للمالك فقط"
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/RoutineItem" },
+      "description": "المهام والروتينات اليومية للمستخدم"
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "سجلات الماء وإنجاز المهام والمزاج لكل يوم"
+    },
+    "/users/{userId}/workoutLogs/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "سجل التمارين الرياضية المنجزة"
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSessionLog" },
+      "description": "سجل جلسات التركيز بومودورو"
+    },
+    "/users/{userId}/journalEntries/{dateKey}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "سجلات اليوميات والامتنان اليومية"
+    },
+    "/users/{userId}/selfCareActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/SelfCareActivity" },
+      "description": "أنشطة العناية الذاتية اليومية"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { toDateKey } from '../data/defaults';
+import type { AppLanguage } from '../i18n/translations';
 
 const HISN_COUNTS_KEY = 'routineher_hisn_counts_v1';
 const HISN_TOTALS_KEY = 'routineher_hisn_totals_v1';
@@ -52,6 +53,7 @@ export interface AdhkarStatsSummary {
 }
 
 const ARABIC_SHORT_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const ENGLISH_SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function parseDateKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
@@ -177,7 +179,11 @@ function collectDailyAdhkarTotals(): {
   };
 }
 
-export function computeAdhkarStats(settingsInput?: ChallengeSettingsState): AdhkarStatsSummary {
+export function computeAdhkarStats(
+  settingsInput?: ChallengeSettingsState,
+  lang: AppLanguage = 'ar'
+): AdhkarStatsSummary {
+  const isEn = lang === 'en';
   const todayKey = toDateKey(new Date());
   const settings = settingsInput ?? loadChallengeSettings();
   const { dailyTotals, allTimeTotal, favoritesCount } = collectDailyAdhkarTotals();
@@ -216,6 +222,8 @@ export function computeAdhkarStats(settingsInput?: ChallengeSettingsState): Adhk
     prevDate = d;
   }
 
+  const shortDays = isEn ? ENGLISH_SHORT_DAYS : ARABIC_SHORT_DAYS;
+
   // 7-day rolling window ending today (or starting from sevenDayStartedAt if within 7 days)
   const sevenDaySlots: SevenDaySlot[] = [];
   for (let i = -6; i <= 0; i++) {
@@ -225,7 +233,7 @@ export function computeAdhkarStats(settingsInput?: ChallengeSettingsState): Adhk
     sevenDaySlots.push({
       dayIndex: i + 7,
       dateKey,
-      dayName: ARABIC_SHORT_DAYS[d.getDay()],
+      dayName: shortDays[d.getDay()],
       count,
       completed: count >= dailyTarget,
       isToday: dateKey === todayKey,
@@ -239,69 +247,81 @@ export function computeAdhkarStats(settingsInput?: ChallengeSettingsState): Adhk
   const rawChallenges: Omit<AdhkarChallengeItem, 'unlocked' | 'unlockedDate'>[] = [
     {
       id: 'streak_7',
-      title: 'تحدي الـ 7 أيام المتواصلة',
-      description: `أتمم ${dailyTarget} تسبيحة يومياً لمدة 7 أيام متتالية أو خلال الأسبوع`,
-      badgeTitle: 'وسام حافظ الذكر الأسبوعي',
+      title: isEn ? '7-Day Consecutive Challenge' : 'تحدي الـ 7 أيام المتواصلة',
+      description: isEn
+        ? `Complete ${dailyTarget} tasbeeh daily for 7 consecutive days or within the week`
+        : `أتمم ${dailyTarget} تسبيحة يومياً لمدة 7 أيام متتالية أو خلال الأسبوع`,
+      badgeTitle: isEn ? 'Weekly Dhikr Keeper' : 'وسام حافظ الذكر الأسبوعي',
       badgeEmoji: '🏅',
       accentHex: '#0D9488',
       current: Math.min(7, Math.max(currentStreak, sevenDayCompletedCount)),
       target: 7,
-      unitLabel: 'أيام',
+      unitLabel: isEn ? 'days' : 'أيام',
     },
     {
       id: 'daily_100',
-      title: 'تحدي المئوية اليومية',
-      description: 'حقّق 100 تسبيحة أو ذكر في يوم واحد',
-      badgeTitle: 'وسام همة اليوم',
+      title: isEn ? 'Daily Century Challenge' : 'تحدي المئوية اليومية',
+      description: isEn
+        ? 'Reach 100 tasbeeh or adhkar in a single day'
+        : 'حقّق 100 تسبيحة أو ذكر في يوم واحد',
+      badgeTitle: isEn ? 'Daily Momentum Badge' : 'وسام همة اليوم',
       badgeEmoji: '⚡',
       accentHex: '#F59E0B',
       current: Math.min(100, maxSingleDay),
       target: 100,
-      unitLabel: 'تسبيحة',
+      unitLabel: isEn ? 'dhikr' : 'تسبيحة',
     },
     {
       id: 'streak_14',
-      title: 'تحدي المداومة (14 يوماً)',
-      description: `حافظ على ${dailyTarget} تسبيحة يومياً لمدة 14 يوماً`,
-      badgeTitle: 'وسام نور المداومة',
+      title: isEn ? 'Consistency Challenge (14 Days)' : 'تحدي المداومة (14 يوماً)',
+      description: isEn
+        ? `Maintain ${dailyTarget} tasbeeh daily for 14 days`
+        : `حافظ على ${dailyTarget} تسبيحة يومياً لمدة 14 يوماً`,
+      badgeTitle: isEn ? 'Light of Consistency' : 'وسام نور المداومة',
       badgeEmoji: '✨',
       accentHex: '#8B5CF6',
       current: Math.min(14, Math.max(longestStreak, activeDaysCount)),
       target: 14,
-      unitLabel: 'يوم',
+      unitLabel: isEn ? 'days' : 'يوم',
     },
     {
       id: 'total_1000',
-      title: 'تحدي الألف تسبيحة',
-      description: 'اجمع 1,000 تسبيحة وذكر في رصيدك التراكمي',
-      badgeTitle: 'وسام سبّاق الألف',
+      title: isEn ? '1,000 Tasbeeh Challenge' : 'تحدي الألف تسبيحة',
+      description: isEn
+        ? 'Accumulate 1,000 tasbeeh & adhkar in your lifetime total'
+        : 'اجمع 1,000 تسبيحة وذكر في رصيدك التراكمي',
+      badgeTitle: isEn ? 'Thousand Milestone Badge' : 'وسام سبّاق الألف',
       badgeEmoji: '📿',
       accentHex: '#EC4899',
       current: Math.min(1000, allTimeTotal),
       target: 1000,
-      unitLabel: 'تسبيحة',
+      unitLabel: isEn ? 'dhikr' : 'تسبيحة',
     },
     {
       id: 'streak_30',
-      title: 'تحدي شهر الذكر (30 يوماً)',
-      description: `المداومة على ورد الذكر اليومي لمدة 30 يوماً`,
-      badgeTitle: 'وسام الذاكر المواظب',
+      title: isEn ? 'Month of Dhikr (30 Days)' : 'تحدي شهر الذكر (30 يوماً)',
+      description: isEn
+        ? 'Keep up your daily dhikr goal for 30 days'
+        : 'المداومة على ورد الذكر اليومي لمدة 30 يوماً',
+      badgeTitle: isEn ? 'Devoted Dhakir Badge' : 'وسام الذاكر المواظب',
       badgeEmoji: '👑',
       accentHex: '#10B981',
       current: Math.min(30, Math.max(longestStreak, activeDaysCount)),
       target: 30,
-      unitLabel: 'يوم',
+      unitLabel: isEn ? 'days' : 'يوم',
     },
     {
       id: 'favorites_5',
-      title: 'تحدي حارس الحصن',
-      description: 'احفظ 5 أذكار في قائمتك المفضلة للوصول السريع',
-      badgeTitle: 'وسام حارس الحصن',
+      title: isEn ? 'Fortress Guardian Challenge' : 'تحدي حارس الحصن',
+      description: isEn
+        ? 'Save 5 adhkar to your favorites list for quick access'
+        : 'احفظ 5 أذكار في قائمتك المفضلة للوصول السريع',
+      badgeTitle: isEn ? 'Fortress Guardian Badge' : 'وسام حارس الحصن',
       badgeEmoji: '🛡️',
       accentHex: '#3B82F6',
       current: Math.min(5, favoritesCount),
       target: 5,
-      unitLabel: 'أذكار',
+      unitLabel: isEn ? 'adhkar' : 'أذكار',
     },
   ];
 

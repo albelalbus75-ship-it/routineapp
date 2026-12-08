@@ -1,3 +1,5 @@
+import { useLanguage } from '../i18n/LanguageContext';
+
 interface ProgressRingProps {
   progress: number; // 0 to 100
   size?: number;
@@ -15,6 +17,7 @@ export function ProgressRing({
   subLabel,
   inverted = false,
 }: ProgressRingProps) {
+  const { tr } = useLanguage();
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -24,7 +27,7 @@ export function ProgressRing({
     <div
       className="relative inline-flex items-center justify-center shrink-0"
       style={{ width: size, height: size }}
-      aria-label={`${clamped}% مكتمل`}
+      aria-label={tr(`${clamped}% مكتمل`, `${clamped}% completed`)}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle

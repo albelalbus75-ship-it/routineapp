@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
@@ -14,7 +15,8 @@ import {
   UserCircle,
   Zap,
 } from 'lucide-react';
-import { GENDER_OPTIONS, GENDER_THEMES } from '../data/genderThemes';
+import { getGenderOptions, getGenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Gender } from '../types/routine';
 
 interface SetupAccountScreenProps {
@@ -34,6 +36,7 @@ export function SetupAccountScreen({
   onBack,
   onComplete,
 }: SetupAccountScreenProps) {
+  const { lang, isEn, dir, tr } = useLanguage();
   const [gender, setGender] = useState<Gender | null>(initialGender ?? null);
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('admin');
@@ -44,34 +47,38 @@ export function SetupAccountScreen({
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const activeTheme = gender ? GENDER_THEMES[gender] : null;
+  const genderOptions = getGenderOptions(lang);
+  const activeTheme = gender ? getGenderTheme(gender, lang) : null;
   const accentColor = activeTheme?.primaryColor ?? '#6B46C1';
   const secondaryColor = activeTheme?.secondaryColor ?? '#8E5CE6';
+  const BackIcon = isEn ? ArrowLeft : ArrowRight;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!gender) {
-      setErrorMessage('يرجى اختيار نوع الحساب أولاً.');
+      setErrorMessage(tr('يرجى اختيار نوع الحساب أولاً.', 'Please select an account type first.'));
       return;
     }
     if (!fullName.trim()) {
-      setErrorMessage('يرجى إدخال الاسم الكامل.');
+      setErrorMessage(tr('يرجى إدخال الاسم الكامل.', 'Please enter your full name.'));
       return;
     }
     if (!username.trim()) {
-      setErrorMessage('يرجى إدخال اسم المستخدم.');
+      setErrorMessage(tr('يرجى إدخال اسم المستخدم.', 'Please enter a username.'));
       return;
     }
     if (password.length < 4) {
-      setErrorMessage('يجب أن تكون كلمة المرور 4 أحرف على الأقل.');
+      setErrorMessage(
+        tr('يجب أن تكون كلمة المرور 4 أحرف على الأقل.', 'Password must be at least 4 characters.')
+      );
       return;
     }
     if (password !== confirm) {
-      setErrorMessage('كلمتا المرور غير متطابقتين.');
+      setErrorMessage(tr('كلمتا المرور غير متطابقتين.', 'Passwords do not match.'));
       return;
     }
     if (pin && pin.length !== 4) {
-      setErrorMessage('رمز PIN يجب أن يتكون من 4 أرقام.');
+      setErrorMessage(tr('رمز PIN يجب أن يتكون من 4 أرقام.', 'PIN code must be 4 digits.'));
       return;
     }
 
@@ -87,7 +94,7 @@ export function SetupAccountScreen({
   const handleQuickStart = () => {
     if (!gender) return;
     onComplete({
-      fullName: fullName.trim() || 'المستخدم',
+      fullName: fullName.trim() || tr('المستخدم', 'User'),
       username: username.trim() || 'admin',
       phone: phone.trim(),
       pin: pin.trim(),
@@ -95,9 +102,12 @@ export function SetupAccountScreen({
     });
   };
 
+  const iconPos = isEn ? 'left-3.5' : 'right-3.5';
+  const inputPadding = isEn ? 'pl-10 pr-4' : 'pr-10 pl-4';
+
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className="min-h-screen bg-[#F7F8FA] dark:bg-[#0F1215] text-[#181D24] dark:text-[#F1F4F8] flex flex-col"
     >
       {/* Top App Bar with Dynamic Gender Accent */}
@@ -111,19 +121,21 @@ export function SetupAccountScreen({
               <button
                 type="button"
                 onClick={onBack}
-                aria-label="رجوع"
+                aria-label={tr('رجوع', 'Back')}
                 className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 dark:bg-[#171B20]/80 border border-[#DCE0E6] dark:border-[#2F3742] text-[#181D24] dark:text-[#F1F4F8] hover:bg-white dark:hover:bg-[#171B20] transition-colors"
               >
-                <ArrowRight className="h-5 w-5" />
+                <BackIcon className="h-5 w-5" />
               </button>
             )}
             <span className="text-2xl">{activeTheme?.emoji ?? '✨'}</span>
             <div>
               <h1 className="font-display text-lg font-bold tracking-tight">
-                {activeTheme ? activeTheme.appName : 'مرحبًا بك'}
+                {activeTheme ? activeTheme.appName : tr('مرحبًا بك', 'Welcome')}
               </h1>
               <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                {activeTheme ? activeTheme.tagline : 'إعداد حسابك الشخصي لأول مرة'}
+                {activeTheme
+                  ? activeTheme.tagline
+                  : tr('إعداد حسابك الشخصي لأول مرة', 'First-time personal account setup')}
               </p>
             </div>
           </div>
@@ -136,7 +148,7 @@ export function SetupAccountScreen({
               style={{ backgroundColor: accentColor }}
             >
               <Zap className="h-3.5 w-3.5" />
-              <span>دخول سريع</span>
+              <span>{tr('دخول سريع', 'Quick Start')}</span>
             </button>
           )}
         </div>
@@ -146,18 +158,21 @@ export function SetupAccountScreen({
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-7 pb-16 space-y-6">
         <div className="space-y-1.5">
           <h2 className="font-display text-2xl font-bold tracking-tight">
-            اختر نوع الحساب <span className="text-rose-500">*</span>
+            {tr('اختر نوع الحساب', 'Choose Account Type')} <span className="text-rose-500">*</span>
           </h2>
           <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            سيتم تخصيص المظهر، اسم التطبيق، الروتينات، والتمارين الرياضية تلقائيًا بناءً على اختيارك.
+            {tr(
+              'سيتم تخصيص المظهر، اسم التطبيق، الروتينات، والتمارين الرياضية تلقائيًا بناءً على اختيارك.',
+              'Theme, app title, routines, and workouts will automatically adapt to your choice.'
+            )}
           </p>
         </div>
 
         {/* Gender Selection Cards */}
         <div className="grid grid-cols-2 gap-4">
-          {GENDER_OPTIONS.map((option) => {
+          {genderOptions.map((option) => {
             const isSelected = gender === option.code;
-            const gt = GENDER_THEMES[option.code];
+            const gt = getGenderTheme(option.code, lang);
             return (
               <motion.button
                 key={option.code}
@@ -176,7 +191,7 @@ export function SetupAccountScreen({
               >
                 {isSelected && (
                   <span
-                    className="absolute top-3 left-3 flex h-6 w-6 items-center justify-center rounded-full text-white shadow-sm"
+                    className={`absolute top-3 ${isEn ? 'right-3' : 'left-3'} flex h-6 w-6 items-center justify-center rounded-full text-white shadow-sm`}
                     style={{ backgroundColor: gt.primaryColor }}
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -223,13 +238,18 @@ export function SetupAccountScreen({
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4" style={{ color: accentColor }} />
                     <span className="text-xs font-bold" style={{ color: accentColor }}>
-                      معاينة التخصيص التلقائي — {activeTheme.appName}
+                      {tr(
+                        `معاينة التخصيص التلقائي — ${activeTheme.appName}`,
+                        `Auto Customization Preview — ${activeTheme.appName}`
+                      )}
                     </span>
                   </div>
                   <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                     {activeTheme.fitnessTitle} • {activeTheme.skincareTitle} •{' '}
                     {activeTheme.selfCareTitle}
-                    {activeTheme.showCycleTracking ? ' • تتبع الدورة الشهرية' : ' • بدون قسم الدورة'}
+                    {activeTheme.showCycleTracking
+                      ? tr(' • تتبع الدورة الشهرية', ' • Cycle Tracking')
+                      : tr(' • بدون قسم الدورة', ' • No Cycle Section')}
                   </p>
                 </div>
                 <span
@@ -254,16 +274,16 @@ export function SetupAccountScreen({
                 className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4 shadow-sm"
               >
                 <h3 className="font-display text-base font-bold pb-1 border-b border-[#EEF0F3] dark:border-[#242A33]">
-                  بيانات الحساب
+                  {tr('بيانات الحساب', 'Account Details')}
                 </h3>
 
                 {/* Full Name */}
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                    الاسم الكامل *
+                    {tr('الاسم الكامل *', 'Full Name *')}
                   </label>
                   <div className="relative">
-                    <User className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    <User className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                     <input
                       type="text"
                       value={fullName}
@@ -271,8 +291,8 @@ export function SetupAccountScreen({
                         setFullName(e.target.value);
                         setErrorMessage(null);
                       }}
-                      placeholder="مثال: الاسم الكامل"
-                      className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 text-sm focus:outline-none focus:ring-2"
+                      placeholder={tr('مثال: الاسم الكامل', 'e.g. Full Name')}
+                      className={`w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${inputPadding} text-sm focus:outline-none focus:ring-2`}
                       style={{ '--tw-ring-color': accentColor } as React.CSSProperties}
                     />
                   </div>
@@ -282,10 +302,10 @@ export function SetupAccountScreen({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                      اسم المستخدم *
+                      {tr('اسم المستخدم *', 'Username *')}
                     </label>
                     <div className="relative">
-                      <UserCircle className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                      <UserCircle className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                       <input
                         type="text"
                         dir="ltr"
@@ -294,24 +314,24 @@ export function SetupAccountScreen({
                           setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''));
                           setErrorMessage(null);
                         }}
-                        className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 font-mono text-sm focus:outline-none focus:ring-2"
+                        className={`w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${inputPadding} font-mono text-sm focus:outline-none focus:ring-2`}
                       />
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                      رقم الهاتف (اختياري)
+                      {tr('رقم الهاتف (اختياري)', 'Phone Number (optional)')}
                     </label>
                     <div className="relative">
-                      <Phone className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                      <Phone className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                       <input
                         type="tel"
                         dir="ltr"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value.replace(/[^0-9+]/g, ''))}
                         placeholder="05XXXXXXXX"
-                        className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 font-mono text-sm focus:outline-none focus:ring-2"
+                        className={`w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${inputPadding} font-mono text-sm focus:outline-none focus:ring-2`}
                       />
                     </div>
                   </div>
@@ -321,10 +341,10 @@ export function SetupAccountScreen({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                      كلمة المرور *
+                      {tr('كلمة المرور *', 'Password *')}
                     </label>
                     <div className="relative">
-                      <Lock className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                      <Lock className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
@@ -333,12 +353,13 @@ export function SetupAccountScreen({
                           setErrorMessage(null);
                         }}
                         placeholder="••••••"
-                        className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-10 text-sm focus:outline-none focus:ring-2"
+                        className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-10 text-sm focus:outline-none focus:ring-2"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7E8796] hover:text-[#181D24] dark:hover:text-white"
+                        aria-label={tr('إظهار أو إخفاء كلمة المرور', 'Toggle password visibility')}
+                        className={`absolute ${isEn ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-[#7E8796] hover:text-[#181D24] dark:hover:text-white`}
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -347,10 +368,10 @@ export function SetupAccountScreen({
 
                   <div>
                     <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                      تأكيد كلمة المرور *
+                      {tr('تأكيد كلمة المرور *', 'Confirm Password *')}
                     </label>
                     <div className="relative">
-                      <Lock className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                      <Lock className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={confirm}
@@ -359,7 +380,7 @@ export function SetupAccountScreen({
                           setErrorMessage(null);
                         }}
                         placeholder="••••••"
-                        className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 text-sm focus:outline-none focus:ring-2"
+                        className={`w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${inputPadding} text-sm focus:outline-none focus:ring-2`}
                       />
                     </div>
                   </div>
@@ -368,10 +389,10 @@ export function SetupAccountScreen({
                 {/* PIN */}
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                    رمز PIN سريع (4 أرقام - اختياري)
+                    {tr('رمز PIN سريع (4 أرقام - اختياري)', 'Quick PIN (4 digits - optional)')}
                   </label>
                   <div className="relative">
-                    <KeyRound className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    <KeyRound className={`h-4 w-4 text-[#7E8796] absolute ${iconPos} top-1/2 -translate-y-1/2`} />
                     <input
                       type="password"
                       inputMode="numeric"
@@ -380,7 +401,7 @@ export function SetupAccountScreen({
                       value={pin}
                       onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
                       placeholder="1234"
-                      className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 font-mono text-sm tracking-widest focus:outline-none focus:ring-2"
+                      className={`w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${inputPadding} font-mono text-sm tracking-widest focus:outline-none focus:ring-2`}
                     />
                   </div>
                 </div>
@@ -395,7 +416,7 @@ export function SetupAccountScreen({
                     }}
                   >
                     <CheckCircle2 className="h-5 w-5" />
-                    <span>إنشاء الحساب والبدء</span>
+                    <span>{tr('إنشاء الحساب والبدء', 'Create Account & Start')}</span>
                   </button>
 
                   <button
@@ -403,7 +424,7 @@ export function SetupAccountScreen({
                     onClick={handleQuickStart}
                     className="sm:w-auto min-h-[52px] rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] px-5 text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   >
-                    تخطي والبدء فورًا
+                    {tr('تخطي والبدء فورًا', 'Skip & Start Immediately')}
                   </button>
                 </div>
               </form>
@@ -418,7 +439,12 @@ export function SetupAccountScreen({
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
                 <Sparkles className="h-5 w-5" />
               </div>
-              <p>اختر نوع الحساب أعلاه (أنثى أو ذكر) للمتابعة وتخصيص تجربتك الكاملة.</p>
+              <p>
+                {tr(
+                  'اختر نوع الحساب أعلاه (أنثى أو ذكر) للمتابعة وتخصيص تجربتك الكاملة.',
+                  'Choose an account type above (Female or Male) to continue and customize your experience.'
+                )}
+              </p>
             </motion.div>
           )}
         </AnimatePresence>

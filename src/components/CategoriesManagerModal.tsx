@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Layers, Plus, Trash2, Edit3, X, Check, Tag } from 'lucide-react';
+import { getCategoryLabel } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import { CategoryConfig, RoutineItem } from '../types/routine';
 
 interface CategoriesManagerModalProps {
@@ -24,6 +26,7 @@ export function CategoriesManagerModal({
   onDeleteCategory,
   onClose,
 }: CategoriesManagerModalProps) {
+  const { lang, dir, isEn, tr } = useLanguage();
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [keyInput, setKeyInput] = useState('');
   const [labelInput, setLabelInput] = useState('');
@@ -57,11 +60,11 @@ export function CategoriesManagerModal({
     const trimmedKey = (editingKey || keyInput).trim().toUpperCase().replace(/\s+/g, '_');
 
     if (!trimmedLabel) {
-      setErrorMsg('يرجى إدخال اسم التصنيف');
+      setErrorMsg(tr('يرجى إدخال اسم التصنيف', 'Please enter a category name'));
       return;
     }
     if (!trimmedKey) {
-      setErrorMsg('يرجى إدخال رمز فريد للتصنيف (Key)');
+      setErrorMsg(tr('يرجى إدخال رمز فريد للتصنيف (Key)', 'Please enter a unique category key'));
       return;
     }
 
@@ -74,7 +77,7 @@ export function CategoriesManagerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div dir={dir} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A]">
@@ -84,16 +87,20 @@ export function CategoriesManagerModal({
             </div>
             <div>
               <h2 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                إدارة تصنيفات الروتين
+                {tr('إدارة تصنيفات الروتين', 'Manage Routine Categories')}
               </h2>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                إضافة، عرض، وتعديل التصنيفات المخصصة لروتينك اليومي
+                {tr(
+                  'إضافة، عرض، وتعديل التصنيفات المخصصة لروتينك اليومي',
+                  'Add, view, and customize categories for your daily routines'
+                )}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={tr('إغلاق', 'Close')}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-[#5B6472] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
             <X className="h-5 w-5" />
@@ -106,7 +113,7 @@ export function CategoriesManagerModal({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  التصنيفات الحالية ({Object.keys(categories).length})
+                  {tr('التصنيفات الحالية', 'Current Categories')} ({Object.keys(categories).length})
                 </span>
                 <button
                   type="button"
@@ -114,7 +121,7 @@ export function CategoriesManagerModal({
                   className="inline-flex items-center gap-2 rounded-xl bg-[#6B46C1] px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-[#55359E] transition-all"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>تصنيف جديد</span>
+                  <span>{tr('تصنيف جديد', 'New Category')}</span>
                 </button>
               </div>
 
@@ -135,10 +142,10 @@ export function CategoriesManagerModal({
                         </span>
                         <div>
                           <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                            {config.label}
+                            {getCategoryLabel(key, undefined, categories, lang)}
                           </h3>
                           <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                            {routineCount} مهام مرتبطة • <code className="font-mono text-[10px]">{key}</code>
+                            {routineCount} {tr('مهام مرتبطة', 'linked routines')} • <code className="font-mono text-[10px]">{key}</code>
                           </p>
                         </div>
                       </div>
@@ -148,7 +155,7 @@ export function CategoriesManagerModal({
                           type="button"
                           onClick={() => handleStartEdit(key, config)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6472] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                          title="تعديل"
+                          title={tr('تعديل', 'Edit')}
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
@@ -157,7 +164,7 @@ export function CategoriesManagerModal({
                             type="button"
                             onClick={() => onDeleteCategory(key)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
-                            title="حذف"
+                            title={tr('حذف', 'Delete')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -172,14 +179,16 @@ export function CategoriesManagerModal({
             <form onSubmit={handleSave} className="space-y-5 bg-[#F7F8FA] dark:bg-[#12161A] p-5 rounded-2xl border border-[#E6E8EC] dark:border-[#262C34]">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  {editingKey ? 'تعديل التصنيف' : 'إضافة تصنيف جديد'}
+                  {editingKey
+                    ? tr('تعديل التصنيف', 'Edit Category')
+                    : tr('إضافة تصنيف جديد', 'Add New Category')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setIsAdding(false)}
                   className="text-xs text-[#5B6472] hover:underline"
                 >
-                  إلغاء
+                  {tr('إلغاء', 'Cancel')}
                 </button>
               </div>
 
@@ -192,13 +201,13 @@ export function CategoriesManagerModal({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                    اسم التصنيف (بالعربية)
+                    {tr('اسم التصنيف', 'Category Name')}
                   </label>
                   <input
                     type="text"
                     value={labelInput}
                     onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="مثال: القراءة والتطوير"
+                    placeholder={tr('مثال: القراءة والتطوير', 'e.g., Reading & Growth')}
                     className="w-full rounded-xl border border-[#CBD2DC] dark:border-[#38414E] bg-white dark:bg-[#1C2128] px-3.5 py-2.5 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B46C1] focus:outline-none"
                   />
                 </div>
@@ -206,13 +215,14 @@ export function CategoriesManagerModal({
                 {!editingKey && (
                   <div>
                     <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                      الرمز البرمجي (Key - بالإنجليزية)
+                      {tr('الرمز البرمجي (Key)', 'Identifier Key (English)')}
                     </label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={keyInput}
                       onChange={(e) => setKeyInput(e.target.value)}
-                      placeholder="مثال: READING"
+                      placeholder={tr('مثال: READING', 'e.g., READING')}
                       className="w-full rounded-xl border border-[#CBD2DC] dark:border-[#38414E] bg-white dark:bg-[#1C2128] px-3.5 py-2.5 font-mono text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B46C1] focus:outline-none"
                     />
                   </div>
@@ -220,7 +230,7 @@ export function CategoriesManagerModal({
 
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-2">
-                    لون التصنيف
+                    {tr('لون التصنيف', 'Category Color')}
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     {PRESET_COLORS.map((hex) => (
@@ -252,14 +262,14 @@ export function CategoriesManagerModal({
                   onClick={() => setIsAdding(false)}
                   className="rounded-xl px-4 py-2 text-xs font-medium text-[#5B6472] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                 >
-                  رجوع
+                  {tr('رجوع', 'Back')}
                 </button>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-2 rounded-xl bg-[#6B46C1] px-5 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-[#55359E] transition-all"
                 >
                   <Check className="h-4 w-4" />
-                  <span>حفظ التصنيف</span>
+                  <span>{tr('حفظ التصنيف', 'Save Category')}</span>
                 </button>
               </div>
             </form>
@@ -267,13 +277,13 @@ export function CategoriesManagerModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A] text-right">
+        <div className={`px-6 py-3 border-t border-[#EEF0F3] dark:border-[#242A33] bg-[#F7F8FA] dark:bg-[#12161A] ${isEn ? 'text-left' : 'text-right'}`}>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl bg-[#E6E8EC] dark:bg-[#262C34] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-black/10 transition-colors"
           >
-            إغلاق
+            {tr('إغلاق', 'Close')}
           </button>
         </div>
       </div>

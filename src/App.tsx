@@ -16,6 +16,7 @@ import { KnowledgeView } from './components/KnowledgeView';
 import { LampLogin } from './components/LampLogin';
 import { DeveloperContactModal } from './components/DeveloperContactModal';
 import { DraggableTasbeehWidget } from './components/DraggableTasbeehWidget';
+import { FloatingQuranPlayer } from './components/FloatingQuranPlayer';
 import { LeftSideDock } from './components/LeftSideDock';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -43,9 +44,14 @@ import { ALL_114_SURAHS } from './data/quranData';
 import { useDailyReminders } from './hooks/useDailyReminders';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useRoutineStore } from './hooks/useRoutineStore';
+import { signInWithGoogle, signOutUser } from './firebase.js';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
+import type { AppLanguage } from './i18n/translations';
 import { AppTab, Gender, RoutineItem, RoutineTemplate } from './types/routine';
 import { QuranLastRead, SurahMeta } from './types/quran';
 import { SpiritualSectionType } from './types/spiritual';
+import { stopAdhanAudio } from './utils/notificationSounds';
+import { emitSaveToast } from './utils/saveToast';
 import { registerSW } from 'virtual:pwa-register';
 
 interface NavSnapshot {
@@ -57,6 +63,10 @@ interface NavSnapshot {
 export default function App() {
   const {
     state,
+    authReady,
+    firebaseUser,
+    syncStatus,
+    syncError,
     getLogForDate,
     toggleRoutineCompletion,
     toggleStepCompletion,
@@ -98,6 +108,7 @@ export default function App() {
       return false;
     }
   });
+  const [manualLocked, setManualLocked] = useState<boolean>(false);
   const [showDeveloperContact, setShowDeveloperContact] = useState<boolean>(false);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
@@ -231,7 +242,8 @@ export default function App() {
     []
   );
 
-  const genderTheme = getGenderTheme(state.user.gender);
+  const activeLang: AppLanguage = state.preferences.language === 'en' ? 'en' : 'ar';
+  const genderTheme = getGenderTheme(state.user.gender, activeLang);
 
   // Register PWA service worker for offline & desktop/mobile install support
   useEffect(() => {
@@ -257,12 +269,32 @@ export default function App() {
     }
   };
 
+  // إذا كان المستخدم مسجلاً بحساب Google في Firebase يتم دخوله تلقائياً (حتى أوفلاين)
+  useEffect(() => {
+    if (authReady && firebaseUser && !manualLocked) {
+      setIsAuthenticated(true);
+    }
+  }, [authReady, firebaseUser, manualLocked]);
+
+  if (syncError) {
+    throw syncError;
+  }
+
+  const effectiveAuthenticated = isAuthenticated || (Boolean(firebaseUser) && !manualLocked);
+
+  const handleChangeLanguage = useCallback(
+    (nextLang: AppLanguage) => {
+      updatePreferences({ language: nextLang });
+    },
+    [updatePreferences]
+  );
+
   // Standalone Lamp Desk Login, User Management & Account Setup Screen (Merged)
-  if (!isAuthenticated || showSetupScreen) {
+  if (!effectiveAuthenticated || showSetupScreen) {
     return (
-      <>
+      <LanguageProvider language={activeLang} onChangeLanguage={handleChangeLanguage}>
         <LampLogin
-          initialSetupMode={showSetupScreen || !state.user.accountSetupCompleted}
+          initialSetupMode={showSetupScreen || (!firebaseUser && !state.user.accountSetupCompleted)}
           onLoginSuccess={(user) => {
             setupAccount({
               fullName: user.name,
@@ -271,10 +303,25 @@ export default function App() {
               phone: user.phone,
               pin: user.hashedPin,
             });
+            setManualLocked(false);
+            setIsAuthenticated(true);
+            setShowSetupScreen(false);
+          }}
+          onGoogleSuccess={(displayName, gender) => {
+            if (!state.user.accountSetupCompleted) {
+              setupAccount({
+                fullName:
+                  displayName || state.user.name || (activeLang === 'en' ? 'User' : 'المستخدم'),
+                username: state.user.username || 'user',
+                gender,
+              });
+            }
+            setManualLocked(false);
             setIsAuthenticated(true);
             setShowSetupScreen(false);
           }}
           onCloseOrSkip={() => {
+            setManualLocked(false);
             setIsAuthenticated(true);
             setShowSetupScreen(false);
           }}
@@ -286,7 +333,7 @@ export default function App() {
           isOpen={showDeveloperContact}
           onClose={() => setShowDeveloperContact(false)}
         />
-      </>
+      </LanguageProvider>
     );
   }
 
@@ -318,6 +365,7 @@ export default function App() {
       })),
       notes: template.notes,
     });
+    emitSaveToast('task');
   };
 
   const todayDow = new Date().getDay();
@@ -333,35 +381,50 @@ export default function App() {
   const gratitudeStreakDays = calculateGratitudeStreak(state.journalEntries, state.logs);
 
   return (
-    <div
-      dir="rtl"
-      className="min-h-screen bg-[#F7F8FA] text-[#181D24] dark:bg-[#0F1215] dark:text-[#F1F4F8] transition-colors duration-150"
-    >
-      <NavigationDrawer
-        activeTab={activeTab}
-        activeSpiritualSection={spiritualSubSection}
-        onSelectTab={handleSelectTab}
-        onSelectSpiritualSection={handleSelectSpiritualSection}
-        canGoBack={canGoBack}
-        onStepBack={handleStepBack}
-        onOpenNewRoutine={handleOpenNewRoutine}
-        userName={state.user.name || 'المستخدم'}
-        streakDays={routineStreakDays}
-        completedToday={completedTodayCount}
-        totalToday={scheduledToday}
-        isDarkTheme={state.preferences.theme === 'dark'}
-        onThemeToggle={(dark) =>
-          updatePreferences({ theme: dark ? 'dark' : 'light' })
-        }
-        genderTheme={genderTheme}
-        onSwitchGender={handleSwitchGender}
-        onReopenSetup={() => setShowSetupScreen(true)}
-        onOpenContact={() => setShowDeveloperContact(true)}
-        onLockApp={() => setIsAuthenticated(false)}
-        hideGenderSwitch={true}
-      />
+    <LanguageProvider language={activeLang} onChangeLanguage={handleChangeLanguage}>
+      <AppShellLocalizedWrapper>
+        <NavigationDrawer
+          activeTab={activeTab}
+          activeSpiritualSection={spiritualSubSection}
+          onSelectTab={handleSelectTab}
+          onSelectSpiritualSection={handleSelectSpiritualSection}
+          canGoBack={canGoBack}
+          onStepBack={handleStepBack}
+          onOpenNewRoutine={handleOpenNewRoutine}
+          userName={
+            state.user.name && state.user.name !== 'المستخدم'
+              ? state.user.name
+              : activeLang === 'en'
+                ? 'User'
+                : 'المستخدم'
+          }
+          streakDays={routineStreakDays}
+          completedToday={completedTodayCount}
+          totalToday={scheduledToday}
+          isDarkTheme={state.preferences.theme === 'dark'}
+          onThemeToggle={(dark) =>
+            updatePreferences({ theme: dark ? 'dark' : 'light' })
+          }
+          genderTheme={genderTheme}
+          onSwitchGender={handleSwitchGender}
+          onReopenSetup={() => setShowSetupScreen(true)}
+          onOpenContact={() => setShowDeveloperContact(true)}
+          onLockApp={() => {
+            setManualLocked(true);
+            setIsAuthenticated(false);
+          }}
+          hideGenderSwitch={true}
+        />
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-24">
+        <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-24">
+          {authReady && !firebaseUser && (
+            <CloudSyncBanner
+              accentColor={genderTheme.primaryColor}
+              onSignIn={() => {
+                void signInWithGoogle().catch(() => {});
+              }}
+            />
+          )}
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeTab}-${spiritualSubSection}-${selectedSurah?.number ?? 'list'}-${state.user.gender}`}
@@ -576,6 +639,29 @@ export default function App() {
                 categories={state.categories}
                 routines={state.routines}
                 genderTheme={genderTheme}
+                firebaseUser={firebaseUser}
+                syncStatus={syncStatus}
+                onSignInGoogle={async () => {
+                  await signInWithGoogle();
+                }}
+                onSignOutGoogle={async () => {
+                  try {
+                    localStorage.removeItem('smart_salary_active_session_user');
+                  } catch {}
+                  await signOutUser().catch(() => {});
+                  setManualLocked(true);
+                  setIsAuthenticated(false);
+                  setShowSetupScreen(false);
+                }}
+                onLogout={async () => {
+                  try {
+                    localStorage.removeItem('smart_salary_active_session_user');
+                  } catch {}
+                  await signOutUser().catch(() => {});
+                  setManualLocked(true);
+                  setIsAuthenticated(false);
+                  setShowSetupScreen(false);
+                }}
                 onUpdateGender={handleSwitchGender}
                 onUpdateUser={updateUserProfile}
                 onReopenSetup={() => setShowSetupScreen(true)}
@@ -589,6 +675,7 @@ export default function App() {
                 onResetDefaults={resetToDefaults}
                 onUpsertCategory={upsertCategory}
                 onDeleteCategory={deleteCategory}
+                onOpenContact={() => setShowDeveloperContact(true)}
               />
             )}
           </motion.div>
@@ -613,7 +700,10 @@ export default function App() {
         editingRoutine={editingRoutine}
         gender={state.user.gender}
         categories={state.categories}
-        onSave={upsertRoutine}
+        onSave={(payload) => {
+          upsertRoutine(payload);
+          emitSaveToast('task');
+        }}
         onDelete={deleteRoutine}
         onClose={() => setEditorOpen(false)}
       />
@@ -626,57 +716,15 @@ export default function App() {
         genderTheme={genderTheme}
       />
 
-      {quranAudio.playingSurahNumber !== null && activeTab !== 'quran' && (
-        <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-sm">
-          {(() => {
-            const playingSurah =
-              ALL_114_SURAHS.find((s) => s.number === quranAudio.playingSurahNumber) ??
-              ALL_114_SURAHS[0];
-            return (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/85 dark:bg-[#171B20]/90 backdrop-blur-xl border border-white/60 dark:border-white/15 px-3 py-2 shadow-lg">
-                <button
-                  type="button"
-                  onClick={() => handleSelectSurah(playingSurah)}
-                  className="min-w-0 flex-1 text-right"
-                >
-                  <p className="font-display text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                    سورة {playingSurah.name}
-                  </p>
-                  <p className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
-                    {quranAudio.reciter.name}
-                  </p>
-                </button>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => quranAudio.togglePlayPause(playingSurah.number)}
-                    aria-label={quranAudio.isPlaying ? 'إيقاف التلاوة' : 'تشغيل التلاوة'}
-                    className="flex h-8 w-8 items-center justify-center rounded-xl text-white"
-                    style={{ backgroundColor: genderTheme.primaryColor }}
-                  >
-                    {quranAudio.isPlaying ? (
-                      <Pause className="h-3.5 w-3.5" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={quranAudio.stopAudio}
-                    aria-label="إغلاق المشغل"
-                    className="flex h-8 w-8 items-center justify-center rounded-xl text-[#5B6472] dark:text-[#9BA4B2] hover:bg-black/5 dark:hover:bg-white/10"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
+      <FloatingQuranPlayer
+        audio={quranAudio}
+        activeTab={activeTab}
+        genderTheme={genderTheme}
+        onSelectSurah={handleSelectSurah}
+      />
 
-      <DraggableTasbeehWidget />
-      <OfflineIndicator />
+      <DraggableTasbeehWidget isQuranPlaying={quranAudio.isPlaying} />
+      <OfflineIndicator syncStatus={syncStatus} />
 
       {/* شريط التنبيه اليومي العائم (الماء / المهام / التمارين) */}
       {dailyReminders.activeAlert && (
@@ -706,7 +754,7 @@ export default function App() {
                     }}
                     className="rounded-lg bg-[#2F79B8] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                   >
-                    +1 كوب ماء الآن
+                    {activeLang === 'en' ? '+1 Glass Now' : '+1 كوب ماء الآن'}
                   </button>
                 )}
                 {dailyReminders.activeAlert.type === 'routine' && (
@@ -718,7 +766,7 @@ export default function App() {
                     }}
                     className="rounded-lg bg-[#6B2D5C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                   >
-                    عرض المهام
+                    {activeLang === 'en' ? 'View Tasks' : 'عرض المهام'}
                   </button>
                 )}
                 {dailyReminders.activeAlert.type === 'workout' && (
@@ -730,16 +778,45 @@ export default function App() {
                     }}
                     className="rounded-lg bg-[#3B8A5E] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                   >
-                    فتح التمارين
+                    {activeLang === 'en' ? 'Open Workouts' : 'فتح التمارين'}
                   </button>
+                )}
+                {dailyReminders.activeAlert.type === 'prayer' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopAdhanAudio();
+                        dailyReminders.dismissAlert();
+                      }}
+                      className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      {activeLang === 'en' ? 'Stop Adhan' : 'إيقاف صوت الأذان'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectTab('prayer');
+                        dailyReminders.dismissAlert();
+                      }}
+                      className="rounded-lg bg-[#6B2D5C] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      {activeLang === 'en' ? 'Prayer Times' : 'مواقيت الصلاة'}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
           </div>
           <button
             type="button"
-            onClick={dailyReminders.dismissAlert}
-            aria-label="إغلاق التنبيه"
+            onClick={() => {
+              if (dailyReminders.activeAlert?.type === 'prayer') {
+                stopAdhanAudio();
+              }
+              dailyReminders.dismissAlert();
+            }}
+            aria-label={activeLang === 'en' ? 'Dismiss alert' : 'إغلاق التنبيه'}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#7A8494] hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
@@ -756,7 +833,51 @@ export default function App() {
       <DeveloperContactModal
         isOpen={showDeveloperContact}
         onClose={() => setShowDeveloperContact(false)}
+        onOpenLockScreen={() => {
+          setShowDeveloperContact(false);
+          setManualLocked(true);
+          setIsAuthenticated(false);
+        }}
       />
+      </AppShellLocalizedWrapper>
+    </LanguageProvider>
+  );
+}
+
+function AppShellLocalizedWrapper({ children }: { children: React.ReactNode }) {
+  const { dir } = useLanguage();
+  return (
+    <div
+      dir={dir}
+      className="min-h-screen bg-[#F7F8FA] text-[#181D24] dark:bg-[#0F1215] dark:text-[#F1F4F8] transition-colors duration-150"
+    >
+      {children}
+    </div>
+  );
+}
+
+function CloudSyncBanner({
+  accentColor,
+  onSignIn,
+}: {
+  accentColor: string;
+  onSignIn: () => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#171B20] border border-[#6B2D5C]/25 dark:border-[#DBA3CE]/25 px-4 py-3 shadow-xs">
+      <div className="text-xs text-[#181D24] dark:text-[#F1F4F8]">
+        <span className="font-bold">{t('cloud_banner_title')}</span>{' '}
+        <span className="text-[#5B6472] dark:text-[#9BA4B2]">{t('cloud_banner_desc')}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onSignIn}
+        className="rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer shrink-0"
+        style={{ backgroundColor: accentColor }}
+      >
+        {t('cloud_signin_google')}
+      </button>
     </div>
   );
 }

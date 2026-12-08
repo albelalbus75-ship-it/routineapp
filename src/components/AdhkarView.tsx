@@ -6,6 +6,7 @@ import { GenderTheme } from '../data/genderThemes';
 import { DailyLog } from '../types/routine';
 import { HisnAlMuslimView } from './HisnAlMuslimView';
 import { triggerTasbeehSensoryFeedback } from '../utils/tasbeehFeedback';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface AdhkarViewProps {
   logs: Record<string, DailyLog>;
@@ -14,6 +15,7 @@ interface AdhkarViewProps {
 }
 
 export function AdhkarView({ genderTheme }: AdhkarViewProps) {
+  const { isEn, tr } = useLanguage();
   const [mainTab, setMainTab] = useState<'daily' | 'hisn'>('daily');
   const [activeType, setActiveType] = useState<AdhkarType>('MORNING');
 
@@ -66,12 +68,14 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
       {/* Header */}
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          الأذكار وحصن المسلم 📿
+          {tr('الأذكار وحصن المسلم 📿', 'Adhkar & Hisn Al-Muslim 📿')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          {isFemale
-            ? 'حصّني يومك بأذكار الصباح والمساء وموسوعة حصن المسلم المنظمة مع البحث والوصول السريع.'
-            : 'حصّن يومك بأذكار الصباح والمساء وموسوعة حصن المسلم المنظمة مع البحث والوصول السريع.'}
+          {isEn
+            ? 'Fortify your day with morning & evening adhkar and the categorized Hisn Al-Muslim collection with fast search.'
+            : isFemale
+              ? 'حصّني يومك بأذكار الصباح والمساء وموسوعة حصن المسلم المنظمة مع البحث والوصول السريع.'
+              : 'حصّن يومك بأذكار الصباح والمساء وموسوعة حصن المسلم المنظمة مع البحث والوصول السريع.'}
         </p>
       </div>
 
@@ -87,7 +91,7 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
           }`}
         >
           <Sparkles className="w-4 h-4 text-[#9F7AEA]" />
-          <span>الأذكار اليومية</span>
+          <span>{tr('الأذكار اليومية', 'Daily Adhkar')}</span>
         </button>
 
         <button
@@ -100,7 +104,7 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
           }`}
         >
           <BookOpen className="w-4 h-4 text-teal-600" />
-          <span>حصن المسلم 🛡️</span>
+          <span>{tr('حصن المسلم 🛡️', 'Hisn Al-Muslim 🛡️')}</span>
         </button>
       </div>
 
@@ -118,7 +122,7 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
                   : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
               }`}
             >
-              أذكار الصباح
+              {tr('أذكار الصباح', 'Morning Adhkar')}
             </button>
             <button
               type="button"
@@ -129,7 +133,7 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
                   : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
               }`}
             >
-              أذكار المساء
+              {tr('أذكار المساء', 'Evening Adhkar')}
             </button>
           </div>
 
@@ -137,7 +141,9 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
           <div className="rounded-3xl bg-[#9F7AEA]/10 dark:bg-[#9F7AEA]/15 border border-[#9F7AEA]/30 p-6 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <span className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                {isFemale ? 'أنجزتِ' : 'أنجزتَ'} {totalCompleted} من {totalCount}
+                {isEn
+                  ? `Completed ${totalCompleted} of ${totalCount}`
+                  : `${isFemale ? 'أنجزتِ' : 'أنجزتَ'} ${totalCompleted} من ${totalCount}`}
               </span>
               <span className="font-mono text-lg font-bold text-[#9F7AEA] tabular-nums">
                 {Math.round(progress * 100)}%
@@ -169,12 +175,15 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
                       : 'bg-white dark:bg-[#171B20] border-[#E6E8EC] dark:border-[#262C34] hover:border-[#9F7AEA]/60'
                   }`}
                 >
-                  <p className="text-base sm:text-lg leading-relaxed text-[#181D24] dark:text-[#F1F4F8] font-medium text-right font-['Amiri',_serif]">
+                  <p
+                    dir="rtl"
+                    className="text-base sm:text-lg leading-relaxed text-[#181D24] dark:text-[#F1F4F8] font-medium text-right font-['Amiri',_serif]"
+                  >
                     {entry.text}
                   </p>
 
                   {entry.virtue && (
-                    <p className="mt-2.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                    <p dir="rtl" className="mt-2.5 text-xs text-[#5B6472] dark:text-[#9BA4B2] text-right">
                       ✨ {entry.virtue}
                     </p>
                   )}
@@ -198,7 +207,7 @@ export function AdhkarView({ genderTheme }: AdhkarViewProps) {
                           e.stopPropagation();
                           handleReset(activeType, index);
                         }}
-                        aria-label="إعادة العد"
+                        aria-label={tr('إعادة العد', 'Reset count')}
                         className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] dark:text-[#9BA4B2] dark:hover:bg-[#232931] transition-colors cursor-pointer"
                       >
                         <RefreshCw className="h-4 w-4" />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toDateKey } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export interface AdhkarReminderSettings {
   morningEnabled: boolean;
@@ -93,15 +94,16 @@ function parseTimeToMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
-export function formatTimeArabic12h(hhmm: string): string {
+export function formatTimeArabic12h(hhmm: string, lang: 'ar' | 'en' = 'ar'): string {
   const [hRaw, mRaw] = hhmm.split(':').map(Number);
   if (Number.isNaN(hRaw) || Number.isNaN(mRaw)) return hhmm;
-  const period = hRaw >= 12 ? 'م' : 'ص';
+  const period = lang === 'en' ? (hRaw >= 12 ? 'PM' : 'AM') : hRaw >= 12 ? 'م' : 'ص';
   const h12 = hRaw % 12 === 0 ? 12 : hRaw % 12;
   return `${h12}:${String(mRaw).padStart(2, '0')} ${period}`;
 }
 
 export function useAdhkarReminders() {
+  const { lang, isEn, dir, tr } = useLanguage();
   const [settings, setSettings] = useState<AdhkarReminderSettings>(readSettings);
   const [permission, setPermission] =
     useState<BrowserNotificationPermission>(getPermissionState);
@@ -151,17 +153,23 @@ export function useAdhkarReminders() {
     (type: 'morning' | 'evening', isTest = false) => {
       const title =
         type === 'morning'
-          ? '🌅 حان وقت أذكار الصباح'
-          : '🌆 حان وقت أذكار المساء';
+          ? tr('🌅 حان وقت أذكار الصباح', '🌅 Time for Morning Adhkar')
+          : tr('🌆 حان وقت أذكار المساء', '🌆 Time for Evening Adhkar');
       const body =
         type === 'morning'
-          ? 'ابدأ يومك بذكر الله وطمأنينة القلب من حصن المسلم.'
-          : 'حصّن مساءك بأذكار المساء المباركة من حصن المسلم.';
+          ? tr(
+              'ابدأ يومك بذكر الله وطمأنينة القلب من حصن المسلم.',
+              'Start your day with the remembrance of Allah and peace of heart from Hisn Al-Muslim.'
+            )
+          : tr(
+              'حصّن مساءك بأذكار المساء المباركة من حصن المسلم.',
+              'Protect your evening with blessed evening adhkar from Hisn Al-Muslim.'
+            );
 
       setActiveAlert({
         id: `${type}_${Date.now()}`,
         type,
-        title: isTest ? `${title} (معاينة)` : title,
+        title: isTest ? `${title} ${tr('(معاينة)', '(Preview)')}` : title,
         body,
         triggeredAt: Date.now(),
       });
@@ -178,8 +186,8 @@ export function useAdhkarReminders() {
         try {
           new Notification(title, {
             body,
-            dir: 'rtl',
-            lang: 'ar',
+            dir,
+            lang,
             tag: isTest ? `hisn_test_${type}` : `hisn_daily_${type}`,
           });
         } catch {
@@ -187,7 +195,7 @@ export function useAdhkarReminders() {
         }
       }
     },
-    [settings.soundEnabled]
+    [settings.soundEnabled, dir, lang, tr]
   );
 
   const dismissAlert = useCallback(() => {
@@ -266,7 +274,7 @@ export function useAdhkarReminders() {
       const diff = targetMin > nowMinutes ? targetMin - nowMinutes : 1440 - nowMinutes + targetMin;
       candidates.push({
         type: 'morning',
-        label: 'أذكار الصباح',
+        label: tr('أذكار الصباح', 'Morning Adhkar'),
         time: settings.morningTime,
         diffMin: diff,
       });
@@ -277,7 +285,7 @@ export function useAdhkarReminders() {
       const diff = targetMin > nowMinutes ? targetMin - nowMinutes : 1440 - nowMinutes + targetMin;
       candidates.push({
         type: 'evening',
-        label: 'أذكار المساء',
+        label: tr('أذكار المساء', 'Evening Adhkar'),
         time: settings.eveningTime,
         diffMin: diff,
       });
@@ -290,17 +298,27 @@ export function useAdhkarReminders() {
     const mins = next.diffMin % 60;
 
     let remainingText = '';
-    if (hours > 0 && mins > 0) {
-      remainingText = `بعد ${hours} س و ${mins} د`;
-    } else if (hours > 0) {
-      remainingText = `بعد ${hours} ساعة`;
+    if (isEn) {
+      if (hours > 0 && mins > 0) {
+        remainingText = `in ${hours}h ${mins}m`;
+      } else if (hours > 0) {
+        remainingText = `in ${hours} hr`;
+      } else {
+        remainingText = `in ${mins} min`;
+      }
     } else {
-      remainingText = `بعد ${mins} دقيقة`;
+      if (hours > 0 && mins > 0) {
+        remainingText = `بعد ${hours} س و ${mins} د`;
+      } else if (hours > 0) {
+        remainingText = `بعد ${hours} ساعة`;
+      } else {
+        remainingText = `بعد ${mins} دقيقة`;
+      }
     }
 
     return {
       ...next,
-      formattedTime: formatTimeArabic12h(next.time),
+      formattedTime: formatTimeArabic12h(next.time, lang),
       remainingText,
     };
   }, [
@@ -309,6 +327,9 @@ export function useAdhkarReminders() {
     settings.eveningEnabled,
     settings.eveningTime,
     nowTick,
+    isEn,
+    lang,
+    tr,
   ]);
 
   const activeRemindersCount =

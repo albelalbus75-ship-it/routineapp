@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Check, Heart, Plus } from 'lucide-react';
 import { HISN_AL_MUSLIM_CATEGORIES } from '../data/hisnData';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { triggerTasbeehSensoryFeedback } from '../utils/tasbeehFeedback';
 
 interface TodayAdhkarWidgetProps {
@@ -18,6 +19,7 @@ export function TodayAdhkarWidget({
   genderTheme,
   onOpenHisn,
 }: TodayAdhkarWidgetProps) {
+  const { isEn, tr } = useLanguage();
   const primary = genderTheme?.primaryColor ?? '#0D9488';
 
   const morningEveningCat = useMemo(
@@ -82,7 +84,7 @@ export function TodayAdhkarWidget({
 
   return (
     <section
-      aria-label="أذكار الصباح والمساء السريعة في شاشة اليوم"
+      aria-label={tr('أذكار الصباح والمساء السريعة في شاشة اليوم', 'Quick Morning & Evening Adhkar')}
       className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-5 sm:p-6 shadow-xs space-y-4"
     >
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#EEF0F3] dark:border-[#242A33]">
@@ -94,14 +96,17 @@ export function TodayAdhkarWidget({
             🌅
           </span>
           <div>
-            <h2 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8] flex items-center gap-2">
-              <span>أذكار الصباح والمساء</span>
+            <h2 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8] flex flex-wrap items-center gap-2">
+              <span>{tr('أذكار الصباح والمساء', 'Morning & Evening Adhkar')}</span>
               <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 tabular-nums">
-                {completedCount}/{totalItems} مقروءة
+                {completedCount}/{totalItems} {tr('مقروءة', 'read')}
               </span>
             </h2>
             <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              حصّن يومك بالأذكار النبوية الشريفة وتعليمها كمقروءة مباشرة.
+              {tr(
+                'حصّن يومك بالأذكار النبوية الشريفة وتعليمها كمقروءة مباشرة.',
+                'Protect your day with Prophetic adhkar and mark them read directly.'
+              )}
             </p>
           </div>
         </div>
@@ -112,7 +117,7 @@ export function TodayAdhkarWidget({
             onClick={onOpenHisn}
             className="px-3.5 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
-            الموسوعة الكاملة 🛡️
+            {tr('الموسوعة الكاملة 🛡️', 'Full Fortress 🛡️')}
           </button>
         )}
       </div>
@@ -136,6 +141,7 @@ export function TodayAdhkarWidget({
             >
               <div className="flex items-start justify-between gap-3">
                 <p
+                  dir="rtl"
                   onClick={() => handleIncrement(item.id, item.count)}
                   className="flex-1 text-base sm:text-lg leading-[2.1] text-[#181D24] dark:text-[#F1F4F8] font-medium text-right font-['Amiri_Quran',_'Amiri',_serif] select-text cursor-pointer"
                 >
@@ -146,7 +152,7 @@ export function TodayAdhkarWidget({
                   <button
                     type="button"
                     onClick={() => toggleFavorite(item.id)}
-                    aria-label="إضافة للمفضلة"
+                    aria-label={tr('إضافة للمفضلة', 'Add to favorites')}
                     className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                       isFavorite
                         ? 'border-rose-500/40 bg-rose-500/15 text-rose-500'
@@ -159,7 +165,7 @@ export function TodayAdhkarWidget({
                   <button
                     type="button"
                     onClick={() => handleIncrement(item.id, item.count)}
-                    aria-label="تسبيح / تعليم كمقروء"
+                    aria-label={tr('تسبيح / تعليم كمقروء', 'Count / mark as read')}
                     className={`flex h-10 px-3.5 items-center justify-center gap-1.5 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer ${
                       isDone
                         ? 'bg-teal-600 text-white shadow-xs'
@@ -169,7 +175,7 @@ export function TodayAdhkarWidget({
                     {isDone ? (
                       <>
                         <Check className="w-4 h-4" />
-                        <span>مكتمل</span>
+                        <span>{isEn ? 'Done' : 'مكتمل'}</span>
                       </>
                     ) : (
                       <>

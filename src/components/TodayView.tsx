@@ -16,18 +16,22 @@ import {
 import {
   addDays,
   calculateCycleDay,
-  DAY_NAMES,
   EDITORIAL_IMAGES,
   formatDurationArabic,
   formatTimeArabic,
   getCategoryLabel,
+  getDayNames,
+  getLocalizedRoutineNotes,
+  getLocalizedRoutineStepLabel,
+  getLocalizedRoutineTitle,
   getMoodLabel,
+  getPhaseGuidance,
+  getSkinTypeLabel,
   getUserGoalLabel,
-  PHASE_GUIDANCE,
   resolveCategoryMeta,
-  SKIN_TYPE_LABELS,
   toDateKey,
 } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   AppTab,
   CategoryConfig,
@@ -70,18 +74,23 @@ interface TodayViewProps {
 
 const MOOD_OPTIONS: MoodOption[] = ['هادئة', 'مركّزة', 'نشيطة', 'متأمّلة', 'متعبة'];
 
-const CATEGORY_FILTERS: { id: 'ALL' | RoutineCategory; label: string }[] = [
-  { id: 'ALL', label: 'الكل' },
-  { id: 'RELIGIOUS', label: 'عبادات' },
-  { id: 'SKINCARE', label: 'بشرة' },
-  { id: 'FITNESS', label: 'لياقة' },
-  { id: 'NUTRITION', label: 'تغذية' },
-  { id: 'WORK', label: 'عمل' },
-  { id: 'SLEEP', label: 'نوم' },
-  { id: 'SELF_CARE', label: 'عناية' },
+const CATEGORY_FILTER_IDS: ('ALL' | RoutineCategory)[] = [
+  'ALL',
+  'RELIGIOUS',
+  'SKINCARE',
+  'FITNESS',
+  'NUTRITION',
+  'WORK',
+  'SLEEP',
+  'SELF_CARE',
 ];
 
-function getArabicGreeting(hour: number): string {
+function getGreeting(hour: number, isEn: boolean): string {
+  if (isEn) {
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
   if (hour < 12) return 'صباح الخير';
   if (hour < 17) return 'مساء النور';
   return 'مساء السكينة';
@@ -108,6 +117,8 @@ export function TodayView({
   onOpenNewRoutine,
   onGoToAdhkar,
 }: TodayViewProps) {
+  const { lang, isEn, tr } = useLanguage();
+  const dayNames = getDayNames(lang);
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | RoutineCategory>('ALL');
   const [viewMode, setViewMode] = useState<'timeline' | 'list'>('timeline');
   const [expandedRoutineId, setExpandedRoutineId] = useState<string | null>(null);
@@ -194,7 +205,7 @@ export function TodayView({
     () => calculateCycleDay(cycle.lastPeriodStart, cycle.cycleLengthDays, selectedDate),
     [cycle.lastPeriodStart, cycle.cycleLengthDays, selectedDate]
   );
-  const phaseData = PHASE_GUIDANCE[cycleInfo.phase];
+  const phaseData = getPhaseGuidance(cycleInfo.phase, lang);
 
   const currentHour = liveNow.getHours();
   const heroImage =
@@ -204,7 +215,7 @@ export function TodayView({
         ? EDITORIAL_IMAGES.movement
         : EDITORIAL_IMAGES.morning;
 
-  const formattedFullDate = selectedDate.toLocaleDateString('ar-SA', {
+  const formattedFullDate = selectedDate.toLocaleDateString(isEn ? 'en-US' : 'ar-SA', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -228,7 +239,7 @@ export function TodayView({
   return (
     <div className="space-y-6">
       {/* Horizontal 7-Day Date Scroller */}
-      <section aria-label="اختيار اليوم">
+      <section aria-label={tr('اختيار اليوم', 'Select day')}>
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {weekDays.map((d) => {
             const key = toDateKey(d);
@@ -261,7 +272,7 @@ export function TodayView({
                       : 'text-[#5B6472] dark:text-[#9BA4B2]'
                   }`}
                 >
-                  {DAY_NAMES[dayDow]}
+                  {dayNames[dayDow]}
                 </span>
                 <span className="mt-0.5 font-mono text-base font-medium tabular-nums">
                   {d.getDate()}
@@ -288,8 +299,8 @@ export function TodayView({
         <div className="relative min-h-[215px] sm:min-h-[240px] flex items-end">
           <EditorialImage
             src={heroImage}
-            alt="أجواء الروتين اليومي الهادئ"
-            fallbackTitle="يومي"
+            alt={tr('أجواء الروتين اليومي الهادئ', 'Calm daily routine backdrop')}
+            fallbackTitle={tr('يومي', 'Today')}
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div
@@ -310,7 +321,7 @@ export function TodayView({
                 {user.gender !== 'male' && user.cycleTrackingEnabled ? (
                   <>
                     {' '}
-                    <span aria-hidden="true">·</span> اليوم{' '}
+                    <span aria-hidden="true">·</span> {tr('اليوم', 'Day')}{' '}
                     <span className="font-mono tabular-nums">{cycleInfo.cycleDay}</span> (
                     {phaseData.label})
                   </>
@@ -318,15 +329,28 @@ export function TodayView({
               </p>
               <h1 className="mt-2 font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white [text-wrap:balance]">
                 {selectedDateKey === todayKey
-                  ? `${getArabicGreeting(currentHour)}، ${user.name}`
-                  : `يومي — ${formattedFullDate}`}
+                  ? `${getGreeting(currentHour, isEn)}${isEn ? ', ' : '، '}${user.name}`
+                  : `${tr('يومي', 'My Day')} — ${formattedFullDate}`}
               </h1>
               <p className="mt-2 text-sm text-white/90">
-                {user.gender === 'male' ? 'نظامك اليومي المتكامل' : 'روتينكِ اليومي المتناغم'}{' '}
+                {isEn
+                  ? 'Your balanced daily routine'
+                  : user.gender === 'male'
+                    ? 'نظامك اليومي المتكامل'
+                    : 'روتينكِ اليومي المتناغم'}{' '}
                 <span aria-hidden="true">·</span>{' '}
-                {user.gender === 'male' ? 'أنجزت' : 'أنجزتِ'}{' '}
-                <span className="font-mono font-medium tabular-nums">{completedCount}</span> من{' '}
-                <span className="font-mono font-medium tabular-nums">{totalCount}</span> مهام
+                {isEn ? (
+                  <>
+                    Completed <span className="font-mono font-medium tabular-nums">{completedCount}</span> of{' '}
+                    <span className="font-mono font-medium tabular-nums">{totalCount}</span> tasks
+                  </>
+                ) : (
+                  <>
+                    {user.gender === 'male' ? 'أنجزت' : 'أنجزتِ'}{' '}
+                    <span className="font-mono font-medium tabular-nums">{completedCount}</span> من{' '}
+                    <span className="font-mono font-medium tabular-nums">{totalCount}</span> مهام
+                  </>
+                )}
               </p>
             </div>
 
@@ -336,16 +360,16 @@ export function TodayView({
                 type="button"
                 onClick={onGoToAdhkar}
                 className="group cursor-pointer rounded-2xl bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/25 px-4 py-3 text-center text-white transition-all flex flex-col items-center justify-center min-w-[100px] shadow-sm"
-                title="اضغط لفتح أذكار حصن المسلم والتسبيح"
+                title={tr('اضغط لفتح أذكار حصن المسلم والتسبيح', 'Tap to open Hisn Al-Muslim Adhkar & Tasbeeh')}
               >
                 <span className="text-xs text-teal-300 font-semibold flex items-center gap-1">
-                  <span>📿</span> تسبيحات اليوم
+                  <span>📿</span> {tr('تسبيحات اليوم', "Today's Tasbeeh")}
                 </span>
                 <span className="font-mono text-2xl font-black tabular-nums mt-0.5 tracking-tight">
                   {todayTasbeehTotal}
                 </span>
                 <span className="text-[10px] text-white/80 group-hover:underline">
-                  انقر للمتابعة
+                  {tr('انقر للمتابعة', 'Tap to continue')}
                 </span>
               </button>
 
@@ -353,7 +377,7 @@ export function TodayView({
                 progress={completionPct}
                 size={96}
                 strokeWidth={6}
-                subLabel="إنجاز اليوم"
+                subLabel={tr('إنجاز اليوم', "Today's Goal")}
                 inverted
               />
             </div>
@@ -363,18 +387,18 @@ export function TodayView({
 
       {/* شريط ملخص لوحة التحكم اليومية السريع */}
       <section
-        aria-label="ملخص لوحة التحكم اليومية"
+        aria-label={tr('ملخص لوحة التحكم اليومية', 'Daily dashboard summary')}
         className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
       >
         {/* بطاقة المهام */}
         <button
           type="button"
           onClick={() => onNavigateTab?.('routines')}
-          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#6B2D5C]/45 dark:hover:border-[#DBA3CE]/45 transition-colors cursor-pointer"
+          className={`${isEn ? 'text-left' : 'text-right'} rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#6B2D5C]/45 dark:hover:border-[#DBA3CE]/45 transition-colors cursor-pointer`}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-              المهام المنجزة
+              {tr('المهام المنجزة', 'Completed Tasks')}
             </span>
             <CheckCircle2 className="h-4 w-4 text-[#6B2D5C] dark:text-[#DBA3CE] shrink-0" />
           </div>
@@ -383,7 +407,7 @@ export function TodayView({
             <span className="text-sm font-normal text-[#7A8494]"> / {totalCount}</span>
           </p>
           <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-            نسبة الإنجاز <span className="font-mono tabular-nums">{completionPct}%</span>
+            {tr('نسبة الإنجاز', 'Completion')} <span className="font-mono tabular-nums">{completionPct}%</span>
           </p>
         </button>
 
@@ -393,9 +417,9 @@ export function TodayView({
             <button
               type="button"
               onClick={() => onNavigateTab?.('water')}
-              className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-[#F1F4F8] text-right cursor-pointer"
+              className={`text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-[#F1F4F8] ${isEn ? 'text-left' : 'text-right'} cursor-pointer`}
             >
-              شرب الماء
+              {tr('شرب الماء', 'Hydration')}
             </button>
             <Droplets className="h-4 w-4 text-[#2F79B8] dark:text-[#8BC2F0] shrink-0" />
           </div>
@@ -411,14 +435,18 @@ export function TodayView({
             <button
               type="button"
               onClick={() => onUpdateWater(1)}
-              aria-label="إضافة كوب ماء سريع"
+              aria-label={tr('إضافة كوب ماء سريع', 'Quick add water glass')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF5FB] text-[#2F79B8] hover:bg-[#DDEBF8] dark:bg-[#162431] dark:text-[#8BC2F0] transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
           </div>
           <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-            {waterProgress >= 100 ? 'تم بلوغ الهدف اليومي' : `${waterProgress}% من الهدف`}
+            {waterProgress >= 100
+              ? tr('تم بلوغ الهدف اليومي', 'Daily goal reached')
+              : isEn
+                ? `${waterProgress}% of goal`
+                : `${waterProgress}% من الهدف`}
           </p>
         </div>
 
@@ -426,25 +454,27 @@ export function TodayView({
         <button
           type="button"
           onClick={() => onNavigateTab?.('fitness')}
-          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#3B8A5E]/45 transition-colors cursor-pointer"
+          className={`${isEn ? 'text-left' : 'text-right'} rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#3B8A5E]/45 transition-colors cursor-pointer`}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-              التمارين اليوم
+              {tr('التمارين اليوم', "Today's Workouts")}
             </span>
             <Dumbbell className="h-4 w-4 text-[#3B8A5E] dark:text-[#8AD4AA] shrink-0" />
           </div>
           <p className="mt-2 font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
             {dayWorkouts.length}
-            <span className="text-xs font-sans font-normal text-[#7A8494] mr-1">تمرين</span>
+            <span className={`text-xs font-sans font-normal text-[#7A8494] ${isEn ? 'ml-1' : 'mr-1'}`}>
+              {tr('تمرين', 'workouts')}
+            </span>
           </p>
           <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
             {dayWorkoutCalories > 0 ? (
               <>
-                حرق <span className="font-mono tabular-nums">{dayWorkoutCalories}</span> سعرة
+                {tr('حرق', 'Burned')} <span className="font-mono tabular-nums">{dayWorkoutCalories}</span> {tr('سعرة', 'kcal')}
               </>
             ) : (
-              'ابدأ تمرينك الآن'
+              tr('ابدأ تمرينك الآن', 'Start your workout')
             )}
           </p>
         </button>
@@ -453,20 +483,22 @@ export function TodayView({
         <button
           type="button"
           onClick={() => onNavigateTab?.('stats')}
-          className="text-right rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#C26D1F]/45 transition-colors cursor-pointer"
+          className={`${isEn ? 'text-left' : 'text-right'} rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 hover:border-[#C26D1F]/45 transition-colors cursor-pointer`}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-              سلسلة الالتزام
+              {tr('سلسلة الالتزام', 'Active Streak')}
             </span>
             <Flame className="h-4 w-4 text-[#C26D1F] dark:text-[#F0B478] shrink-0" />
           </div>
           <p className="mt-2 font-mono text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
             {streakDays}
-            <span className="text-xs font-sans font-normal text-[#7A8494] mr-1">يوم</span>
+            <span className={`text-xs font-sans font-normal text-[#7A8494] ${isEn ? 'ml-1' : 'mr-1'}`}>
+              {tr('يوم', 'days')}
+            </span>
           </p>
           <p className="mt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-            عرض الإحصائيات الأسبوعية
+            {tr('عرض الإحصائيات الأسبوعية', 'View weekly stats')}
           </p>
         </button>
       </section>
@@ -479,18 +511,21 @@ export function TodayView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                  {viewMode === 'timeline' ? 'خط سير اليوم' : 'روتين اليوم'}
+                  {viewMode === 'timeline'
+                    ? tr('خط سير اليوم', "Today's Timeline")
+                    : tr('روتين اليوم', "Today's Routine")}
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                  من الفجر ({formatTimeArabic(user.wakeUpTime)}) إلى النوم (
-                  {formatTimeArabic(user.sleepTime)})
+                  {isEn
+                    ? `From wake-up (${formatTimeArabic(user.wakeUpTime, lang)}) to bedtime (${formatTimeArabic(user.sleepTime, lang)})`
+                    : `من الفجر (${formatTimeArabic(user.wakeUpTime, lang)}) إلى النوم (${formatTimeArabic(user.sleepTime, lang)})`}
                 </p>
               </div>
 
               {/* Segmented Timeline / List Toggle */}
               <div
                 role="group"
-                aria-label="طريقة العرض"
+                aria-label={tr('طريقة العرض', 'View mode')}
                 className="inline-flex items-center gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#111418] p-1"
               >
                 <button
@@ -503,7 +538,7 @@ export function TodayView({
                       : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
                   }`}
                 >
-                  خط سير
+                  {tr('خط سير', 'Timeline')}
                 </button>
                 <button
                   type="button"
@@ -515,7 +550,7 @@ export function TodayView({
                       : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2]'
                   }`}
                 >
-                  قائمة
+                  {tr('قائمة', 'List')}
                 </button>
               </div>
             </div>
@@ -524,7 +559,7 @@ export function TodayView({
             <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#1C2128] px-4 py-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                  تقدّم اليوم
+                  {tr('تقدّم اليوم', "Today's Progress")}
                 </span>
                 <div className="flex items-center gap-2 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                   <span className="inline-flex items-center gap-1 font-mono tabular-nums" dir="ltr">
@@ -551,24 +586,22 @@ export function TodayView({
             {/* Category Interactive Filter Bar */}
             <div
               role="tablist"
-              aria-label="تصفية حسب التصنيف"
+              aria-label={tr('تصفية حسب التصنيف', 'Filter by category')}
               className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
             >
-              {CATEGORY_FILTERS.map((tab) => {
-                const active = categoryFilter === tab.id;
+              {CATEGORY_FILTER_IDS.map((catId) => {
+                const active = categoryFilter === catId;
                 const tabLabel =
-                  user.gender === 'male' && tab.id === 'SKINCARE'
-                    ? 'عناية شخصية'
-                    : user.gender === 'male' && tab.id === 'SELF_CARE'
-                      ? 'تطوير ذاتي'
-                      : tab.label;
+                  catId === 'ALL'
+                    ? tr('الكل', 'All')
+                    : getCategoryLabel(catId, user.gender, categories, lang);
                 return (
                   <button
-                    key={tab.id}
+                    key={catId}
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setCategoryFilter(tab.id)}
+                    onClick={() => setCategoryFilter(catId)}
                     className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'bg-[#6B2D5C] text-white dark:bg-[#8E437C]'
@@ -600,7 +633,7 @@ export function TodayView({
           ) : filteredRoutines.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-                لا توجد مهام مجدولة في هذا التصنيف لهذا اليوم.
+                {tr('لا توجد مهام مجدولة في هذا التصنيف لهذا اليوم.', 'No scheduled routines in this category for today.')}
               </p>
               <button
                 type="button"
@@ -608,7 +641,7 @@ export function TodayView({
                 className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2 text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
               >
                 <Plus className="h-4 w-4" />
-                <span>إضافة مهمة</span>
+                <span>{tr('إضافة مهمة', 'Add Routine')}</span>
               </button>
             </div>
           ) : (
@@ -618,6 +651,8 @@ export function TodayView({
                 const isExpanded = expandedRoutineId === routine.id;
                 const doneSteps = log.completedStepIds[routine.id] ?? [];
                 const catMeta = resolveCategoryMeta(routine.category, categories);
+                const routineTitle = getLocalizedRoutineTitle(routine, lang);
+                const routineNotes = getLocalizedRoutineNotes(routine, lang);
 
                 return (
                   <li
@@ -633,8 +668,12 @@ export function TodayView({
                         onClick={() => onToggleRoutine(routine.id)}
                         aria-label={
                           isDone
-                            ? `إلغاء إكمال ${routine.title}`
-                            : `تحديد ${routine.title} كمكتملة`
+                            ? isEn
+                              ? `Mark ${routineTitle} incomplete`
+                              : `إلغاء إكمال ${routineTitle}`
+                            : isEn
+                              ? `Mark ${routineTitle} complete`
+                              : `تحديد ${routineTitle} كمكتملة`
                         }
                         aria-pressed={isDone}
                         className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-[#6B2D5C]"
@@ -665,7 +704,7 @@ export function TodayView({
                           setExpandedRoutineId(isExpanded ? null : routine.id)
                         }
                         aria-expanded={isExpanded}
-                        className="flex-1 min-w-0 py-1.5 text-right focus-visible:outline-2 focus-visible:outline-[#6B2D5C] rounded-lg"
+                        className={`flex-1 min-w-0 py-1.5 ${isEn ? 'text-left' : 'text-right'} focus-visible:outline-2 focus-visible:outline-[#6B2D5C] rounded-lg`}
                       >
                         <p
                           className={`text-[15px] font-medium leading-snug transition-colors ${
@@ -674,7 +713,7 @@ export function TodayView({
                               : 'text-[#181D24] dark:text-[#F1F4F8]'
                           }`}
                         >
-                          {routine.title}
+                          {routineTitle}
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                           <span className="font-mono tabular-nums" dir="ltr">
@@ -682,17 +721,17 @@ export function TodayView({
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
-                            {formatDurationArabic(routine.durationMinutes)}
+                            {formatDurationArabic(routine.durationMinutes, lang)}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className={`font-medium ${catMeta.textClass}`}>
-                            {getCategoryLabel(routine.category, user.gender, categories)}
+                            {getCategoryLabel(routine.category, user.gender, categories, lang)}
                           </span>
                           {routine.steps.length > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
-                                {doneSteps.length}/{routine.steps.length} خطوات
+                                {doneSteps.length}/{routine.steps.length} {tr('خطوات', 'steps')}
                               </span>
                             </>
                           )}
@@ -704,7 +743,7 @@ export function TodayView({
                         <button
                           type="button"
                           onClick={() => onStartTimer(routine)}
-                          aria-label={`تشغيل مؤقّت ${routine.title}`}
+                          aria-label={isEn ? `Start timer for ${routineTitle}` : `تشغيل مؤقّت ${routineTitle}`}
                           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#6B2D5C] hover:bg-white/70 dark:text-[#DBA3CE] dark:hover:bg-white/10 transition-colors"
                         >
                           <Play className="h-4 w-4" />
@@ -712,7 +751,7 @@ export function TodayView({
                         <button
                           type="button"
                           onClick={() => onEditRoutine(routine)}
-                          aria-label={`تعديل ${routine.title}`}
+                          aria-label={isEn ? `Edit ${routineTitle}` : `تعديل ${routineTitle}`}
                           className="hidden sm:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-white/70 hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:bg-white/10 dark:hover:text-[#F1F4F8] transition-colors"
                         >
                           <Pencil className="h-4 w-4" />
@@ -722,7 +761,7 @@ export function TodayView({
                           onClick={() =>
                             setExpandedRoutineId(isExpanded ? null : routine.id)
                           }
-                          aria-label={isExpanded ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
+                          aria-label={isExpanded ? tr('إخفاء التفاصيل', 'Hide details') : tr('عرض التفاصيل', 'Show details')}
                           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#7A8494] hover:bg-white/70 dark:hover:bg-white/10 transition-colors"
                         >
                           {isExpanded ? (
@@ -736,17 +775,23 @@ export function TodayView({
 
                     {/* Expanded Checklist & Notes */}
                     {isExpanded && (
-                      <div className="pr-12 pl-2 pb-3 pt-1 space-y-3">
+                      <div className={`${isEn ? 'pl-12 pr-2' : 'pr-12 pl-2'} pb-3 pt-1 space-y-3`}>
                         {routine.steps.length > 0 && (
                           <ul className="space-y-1.5">
                             {routine.steps.map((step) => {
                               const stepChecked = doneSteps.includes(step.id);
+                              const stepLabel = getLocalizedRoutineStepLabel(
+                                routine.id,
+                                step.id,
+                                step.label,
+                                lang
+                              );
                               return (
                                 <li key={step.id}>
                                   <button
                                     type="button"
                                     onClick={() => onToggleStep(routine.id, step.id)}
-                                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-2 py-1 text-right hover:bg-white/60 dark:hover:bg-white/5 transition-colors"
+                                    className={`flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-2 py-1 ${isEn ? 'text-left' : 'text-right'} hover:bg-white/60 dark:hover:bg-white/5 transition-colors`}
                                   >
                                     <span
                                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
@@ -766,7 +811,7 @@ export function TodayView({
                                           : 'text-[#374151] dark:text-[#D1D8E2]'
                                       }`}
                                     >
-                                      {step.label}
+                                      {stepLabel}
                                     </span>
                                   </button>
                                 </li>
@@ -774,9 +819,9 @@ export function TodayView({
                             })}
                           </ul>
                         )}
-                        {routine.notes && (
+                        {routineNotes && (
                           <p className="text-xs leading-relaxed text-[#5B6472] dark:text-[#9BA4B2]">
-                            {routine.notes}
+                            {routineNotes}
                           </p>
                         )}
                         <div className="flex items-center gap-4 pt-1 sm:hidden">
@@ -785,7 +830,7 @@ export function TodayView({
                             onClick={() => onEditRoutine(routine)}
                             className="min-h-[40px] text-xs font-medium text-[#6B2D5C] dark:text-[#DBA3CE] underline underline-offset-4"
                           >
-                            تعديل المهمة
+                            {tr('تعديل المهمة', 'Edit Routine')}
                           </button>
                         </div>
                       </div>
@@ -811,10 +856,12 @@ export function TodayView({
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                  شرب الماء
+                  {tr('شرب الماء', 'Hydration')}
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                  الهدف اليومي <span className="font-mono tabular-nums">{log.waterGoal}</span> أكواب
+                  {tr('الهدف اليومي', 'Daily goal')}{' '}
+                  <span className="font-mono tabular-nums">{log.waterGoal}</span>{' '}
+                  {tr('أكواب', 'cups')}
                 </p>
               </div>
               <Droplets
@@ -838,7 +885,7 @@ export function TodayView({
                   type="button"
                   onClick={() => onUpdateWater(-1)}
                   disabled={log.waterGlasses <= 0}
-                  aria-label="إنقاص كوب ماء"
+                  aria-label={tr('إنقاص كوب ماء', 'Decrease water cup')}
                   className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] disabled:opacity-40 transition-colors"
                 >
                   <Minus className="h-4 w-4" />
@@ -846,7 +893,7 @@ export function TodayView({
                 <button
                   type="button"
                   onClick={() => onUpdateWater(1)}
-                  aria-label="إضافة كوب ماء"
+                  aria-label={tr('إضافة كوب ماء', 'Add water cup')}
                   className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#6B2D5C] text-white hover:bg-[#552349] active:scale-95 transition-all dark:bg-[#8E437C] dark:hover:bg-[#7A376A]"
                 >
                   <Plus className="h-4 w-4" />
@@ -866,17 +913,17 @@ export function TodayView({
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                تسجيل الشعور اليومي
+                {tr('تسجيل الشعور اليومي', 'Daily Check-In')}
               </h2>
               <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                يُحفظ تلقائياً في سجل يومياتك.
+                {tr('يُحفظ تلقائياً في سجل يومياتك.', 'Automatically saved to your journal.')}
               </p>
             </div>
 
             {/* Mood Selection */}
             <div>
               <span className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-2">
-                المزاج
+                {tr('المزاج', 'Mood')}
               </span>
               <div className="flex flex-wrap gap-2">
                 {MOOD_OPTIONS.map((mood) => {
@@ -893,7 +940,7 @@ export function TodayView({
                           : 'bg-[#EFF2F5] text-[#374151] hover:bg-[#E4E8EE] dark:bg-[#1E232A] dark:text-[#CBD5E1] dark:hover:bg-[#272E37]'
                       }`}
                     >
-                      {getMoodLabel(mood, user.gender)}
+                      {getMoodLabel(mood, user.gender, lang)}
                     </button>
                   );
                 })}
@@ -904,7 +951,7 @@ export function TodayView({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-                  مستوى الطاقة
+                  {tr('مستوى الطاقة', 'Energy Level')}
                 </span>
                 <span className="font-mono text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums" dir="ltr">
                   {log.energyLevel ? `${log.energyLevel}/5` : '—'}
@@ -938,7 +985,7 @@ export function TodayView({
                 htmlFor="daily-reflection-input"
                 className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-2"
               >
-                ملاحظة اليوم
+                {tr('ملاحظة اليوم', "Today's Note")}
               </label>
               <textarea
                 id="daily-reflection-input"
@@ -946,9 +993,11 @@ export function TodayView({
                 value={log.reflection}
                 onChange={(e) => onUpdateCheckIn({ reflection: e.target.value })}
                 placeholder={
-                  user.gender === 'male'
-                    ? 'لحظة جميلة أو امتنان تودّ تذكّره من يومك...'
-                    : 'لحظة جميلة أو امتنان تودّين تذكّره من يومك...'
+                  isEn
+                    ? 'A happy moment or gratitude you want to remember from today...'
+                    : user.gender === 'male'
+                      ? 'لحظة جميلة أو امتنان تودّ تذكّره من يومك...'
+                      : 'لحظة جميلة أو امتنان تودّين تذكّره من يومك...'
                 }
                 className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2.5 text-sm leading-relaxed text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
               />
@@ -974,24 +1023,24 @@ export function TodayView({
               ) : (
                 <>
                   <p className="text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                    {getUserGoalLabel(user.goal, user.gender)}
+                    {getUserGoalLabel(user.goal, user.gender, lang)}
                   </p>
                   <p className="mt-1 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                     {user.gender === 'male' ? (
                       <>
-                        الاستيقاظ{' '}
+                        {tr('الاستيقاظ', 'Wake-up')}{' '}
                         <span className="font-mono tabular-nums" dir="ltr">
                           {user.wakeUpTime}
                         </span>{' '}
-                        <span aria-hidden="true">·</span> النوم{' '}
+                        <span aria-hidden="true">·</span> {tr('النوم', 'Sleep')}{' '}
                         <span className="font-mono tabular-nums" dir="ltr">
                           {user.sleepTime}
                         </span>
                       </>
                     ) : (
                       <>
-                        {SKIN_TYPE_LABELS[user.skinType]} <span aria-hidden="true">·</span>{' '}
-                        الاستيقاظ{' '}
+                        {getSkinTypeLabel(user.skinType, lang)} <span aria-hidden="true">·</span>{' '}
+                        {tr('الاستيقاظ', 'Wake-up')}{' '}
                         <span className="font-mono tabular-nums" dir="ltr">
                           {user.wakeUpTime}
                         </span>

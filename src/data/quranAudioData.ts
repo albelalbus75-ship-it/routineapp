@@ -160,3 +160,48 @@ export function getAyahAudioUrl(
   const a = String(ayahNumberInSurah).padStart(3, '0');
   return `${reciter.ayahBaseUrl}/${s}${a}.mp3`;
 }
+
+const RECITER_CATEGORY_EN: Record<'ALL' | ReciterCategory, string> = {
+  ALL: 'All Reciters',
+  haramain: 'Makkah Imams',
+  madinah: 'Madinah Imams',
+  khushu: 'Reflective Recitations',
+  egyptian: 'Egyptian School',
+};
+
+export function getReciterCategoryLabel(
+  category: 'ALL' | ReciterCategory,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  if (lang === 'en') return RECITER_CATEGORY_EN[category] ?? category;
+  return RECITER_CATEGORIES.find((c) => c.id === category)?.label ?? category;
+}
+
+const RECITER_EN_MAP: Record<string, { name: string; riwayah: string }> = {
+  alafasy: { name: 'Mishary Rashid Alafasy', riwayah: 'Hafs an Asim' },
+  sudais: { name: 'Abdul Rahman Al-Sudais', riwayah: 'Hafs an Asim' },
+  maher: { name: 'Maher Al-Muaiqly', riwayah: 'Hafs an Asim' },
+  yasser: { name: 'Yasser Al-Dosari', riwayah: 'Hafs an Asim' },
+  shuraym: { name: 'Saud Al-Shuraim', riwayah: 'Hafs an Asim' },
+  hudhaify: { name: 'Ali Al-Hudhaify', riwayah: 'Hafs an Asim' },
+  ayyub: { name: 'Muhammad Ayyub', riwayah: 'Hafs an Asim' },
+  qatami: { name: 'Nasser Al-Qatami', riwayah: 'Hafs an Asim' },
+  abkr: { name: 'Idris Abkar', riwayah: 'Hafs an Asim' },
+  jleel: { name: 'Khalid Al-Jleel', riwayah: 'Hafs an Asim' },
+  fares: { name: 'Fares Abbad', riwayah: 'Hafs an Asim' },
+  ghamdi: { name: 'Saad Al-Ghamdi', riwayah: 'Hafs an Asim' },
+  ajmi: { name: 'Ahmed Al-Ajmi', riwayah: 'Hafs an Asim' },
+  shatri: { name: 'Abu Bakr Al-Shatri', riwayah: 'Hafs an Asim' },
+  husary: { name: 'Mahmoud Khalil Al-Husary', riwayah: 'Hafs an Asim · Murattal' },
+  minshawi: { name: 'Muhammad Siddiq Al-Minshawi', riwayah: 'Hafs an Asim · Murattal' },
+  abdulbasit: { name: 'Abdul Basit Abdul Samad', riwayah: 'Hafs an Asim · Murattal' },
+};
+
+export function getLocalizedReciter(
+  reciter: QuranReciter,
+  lang: 'ar' | 'en' = 'ar'
+): QuranReciter {
+  if (lang !== 'en') return reciter;
+  const en = RECITER_EN_MAP[reciter.id];
+  return en ? { ...reciter, ...en } : reciter;
+}

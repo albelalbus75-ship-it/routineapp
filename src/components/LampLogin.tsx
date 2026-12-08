@@ -19,8 +19,13 @@ import {
   X,
   User,
   Plus,
+  Globe,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { Gender } from '../types/routine';
+import { authenticateWithUsernameAndSecret, signInWithGoogle } from '../firebase.js';
+import { buildInitialState } from '../data/defaults';
+import { ensureUserWorkspaceInFirestore } from '../services/firestoreRoutineSync';
 
 export interface LampUser {
   id: string;
@@ -38,6 +43,7 @@ export interface LampUser {
 export interface LampLoginProps {
   initialSetupMode?: boolean;
   onLoginSuccess?: (user: LampUser) => void;
+  onGoogleSuccess?: (displayName: string | null, gender: Gender) => void;
   onOpenContact?: () => void;
   onCloseOrSkip?: () => void;
   supportPhone?: string;
@@ -169,6 +175,7 @@ const LAMP_COLORS = [
 export const LampLogin: React.FC<LampLoginProps> = ({
   initialSetupMode = false,
   onLoginSuccess,
+  onGoogleSuccess,
   onOpenContact,
   onCloseOrSkip,
   supportPhone = '+967 775 526 937',
@@ -199,8 +206,10 @@ export const LampLogin: React.FC<LampLoginProps> = ({
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const { isEn, dir, setLang, tr } = useLanguage();
 
   const cordY = useMotionValue(0);
   const cordLength = useTransform(cordY, [0, 50], [42, 85]);
@@ -282,37 +291,49 @@ export const LampLogin: React.FC<LampLoginProps> = ({
     );
     if (!matchedUser) {
       playSynthesizedSound('error');
-      setErrorMessage('اسم المستخدم غير مسجل');
+      setErrorMessage(tr('اسم المستخدم غير مسجل', 'Username not registered'));
       return;
     }
     const hashed = await hashPasswordOrPin(passwordInput);
     if (matchedUser.hashedPassword === hashed) {
+      await authenticateWithUsernameAndSecret(
+        matchedUser.username,
+        matchedUser.hashedPassword || matchedUser.hashedPin || hashed,
+        matchedUser.name,
+        false
+      );
       playSynthesizedSound('success');
       localStorage.setItem(STORAGE_ACTIVE_USER_KEY, JSON.stringify(matchedUser));
-      setSuccessMessage(`مرحباً بك مجدداً، ${matchedUser.name}!`);
-      setTimeout(() => onLoginSuccess?.(matchedUser), 600);
+      setSuccessMessage(tr(`مرحباً بك مجدداً، ${matchedUser.name}!`, `Welcome back, ${matchedUser.name}!`));
+      setTimeout(() => onLoginSuccess?.(matchedUser), 450);
     } else {
       playSynthesizedSound('error');
-      setErrorMessage('كلمة المرور غير صحيحة');
+      setErrorMessage(tr('كلمة المرور غير صحيحة', 'Incorrect password'));
     }
   };
 
   const handlePinSubmit = async () => {
     setErrorMessage(null);
     if (pinDigits.length < 4) {
-      setErrorMessage('رمز PIN يجب أن يتكون من 4 إلى 6 أرقام');
+      setErrorMessage(tr('رمز PIN يجب أن يتكون من 4 إلى 6 أرقام', 'PIN must be 4 to 6 digits'));
       return;
     }
     const hashed = await hashPasswordOrPin(pinDigits);
     const matchedUser = users.find((u) => u.hashedPin === hashed);
     if (matchedUser) {
+      await authenticateWithUsernameAndSecret(
+        matchedUser.username,
+        matchedUser.hashedPassword || matchedUser.hashedPin || hashed,
+        matchedUser.name,
+        false
+      );
       playSynthesizedSound('success');
       localStorage.setItem(STORAGE_ACTIVE_USER_KEY, JSON.stringify(matchedUser));
-      setSuccessMessage(`تم التحقق بنجاح! أهلاً بك، ${matchedUser.name}`);
-      setTimeout(() => onLoginSuccess?.(matchedUser), 600);
+      setSuccessMessage(tr(`تم التحقق بنجاح! أهلاً بك، ${matchedUser.name}`, `Verified! Welcome, ${matchedUser.name}`));
+      setTimeout(() => onLoginSuccess?.(matchedUser), 450);
     } else {
       playSynthesizedSound('error');
-      setErrorMessage('رمز PIN غير صحيح');
+      setErrorMessage(tr('رمز PIN غير صحيح', 'Incorrect PIN'));
       setPinDigits('');
     }
   };
@@ -321,22 +342,29 @@ export const LampLogin: React.FC<LampLoginProps> = ({
     e.preventDefault();
     setErrorMessage(null);
     if (!setupFullName.trim()) {
-      setErrorMessage('يرجى كتابة الاسم الكامل');
+      setErrorMessage(tr('يرجى كتابة الاسم الكامل', 'Please enter your full name'));
       return;
     }
     if (!setupUsername.trim()) {
-      setErrorMessage('يرجى كتابة اسم المستخدم');
+      setErrorMessage(tr('يرجى كتابة اسم المستخدم', 'Please enter a username'));
       return;
     }
     if (!setupPassword && !setupPin) {
-      setErrorMessage('يرجى تحديد كلمة مرور أو رمز PIN للدخول');
+      setErrorMessage(tr('يرجى تحديد كلمة مرور أو رمز PIN للدخول', 'Please set a password or PIN to log in'));
       return;
     }
     const hashedPassword = setupPassword ? await hashPasswordOrPin(setupPassword) : undefined;
     const hashedPin = setupPin ? await hashPasswordOrPin(setupPin) : undefined;
 
+    const fbUser = await authenticateWithUsernameAndSecret(
+      setupUsername.trim().toLowerCase(),
+      hashedPassword || hashedPin || 'default_secret',
+      setupFullName.trim(),
+      true
+    );
+
     const newUser: LampUser = {
-      id: `usr_${Date.now()}`,
+      id: fbUser?.uid || `usr_${Date.now()}`,
       name: setupFullName.trim(),
       username: setupUsername.trim().toLowerCase(),
       gender: setupGender,
@@ -348,24 +376,106 @@ export const LampLogin: React.FC<LampLoginProps> = ({
       createdAt: new Date().toISOString(),
     };
 
+    if (fbUser?.uid) {
+      const seed = buildInitialState(setupGender);
+      seed.user = {
+        ...seed.user,
+        name: newUser.name,
+        username: newUser.username,
+        gender: newUser.gender,
+        phone: newUser.phone ?? '',
+        pin: newUser.hashedPin ?? '',
+        accountSetupCompleted: true,
+        cycleTrackingEnabled: newUser.gender === 'female',
+      };
+      await ensureUserWorkspaceInFirestore(fbUser.uid, seed, newUser.name).catch(() => {});
+    }
+
     const updated = [...users.filter((u) => u.username !== newUser.username), newUser];
     setUsers(updated);
     localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(updated));
     localStorage.setItem(STORAGE_ACTIVE_USER_KEY, JSON.stringify(newUser));
 
     playSynthesizedSound('success');
-    setSuccessMessage(`تم تهيئة حساب ${newUser.gender === 'female' ? 'Routine Her 🌸' : 'Routine Pro ⚡'} بنجاح!`);
+    setSuccessMessage(
+      tr(
+        `تم تهيئة حساب ${newUser.gender === 'female' ? 'Routine Her 🌸' : 'Routine Pro ⚡'} بنجاح!`,
+        `${newUser.gender === 'female' ? 'Routine Her 🌸' : 'Routine Pro ⚡'} account created!`
+      )
+    );
     setTimeout(() => {
       setIsSetupMode(false);
       onLoginSuccess?.(newUser);
-    }, 650);
+    }, 500);
+  };
+
+  const handleGoogleLogin = async () => {
+    setErrorMessage(null);
+    setIsGoogleLoading(true);
+    try {
+      const cred = await signInWithGoogle();
+      const uid = cred.user.uid;
+      const displayName = cred.user.displayName?.trim() || tr('المستخدم', 'User');
+      const derivedUsername =
+        (cred.user.email?.split('@')[0] || displayName)
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]/g, '') || 'google_user';
+
+      // إنشاء profile في users/{uid}/profile تلقائياً إذا كانت أول مرة
+      const seed = buildInitialState(setupGender);
+      seed.user = {
+        ...seed.user,
+        name: displayName,
+        username: derivedUsername,
+        gender: setupGender,
+        accountSetupCompleted: true,
+        cycleTrackingEnabled: setupGender === 'female',
+      };
+      await ensureUserWorkspaceInFirestore(uid, seed, displayName).catch(() => {});
+
+      // حفظ جلسة الدخول محلياً والدخول مباشرة بدون طلب PIN
+      const googleSessionUser: LampUser = {
+        id: uid,
+        name: displayName,
+        username: derivedUsername,
+        gender: setupGender,
+        role: 'admin',
+        isPinEnabled: false,
+        createdAt: new Date().toISOString(),
+      };
+      localStorage.setItem(STORAGE_ACTIVE_USER_KEY, JSON.stringify(googleSessionUser));
+
+      playSynthesizedSound('success');
+      setSuccessMessage(
+        tr(
+          `تم تسجيل الدخول بنجاح! مرحباً ${displayName}`,
+          `Signed in! Welcome ${displayName}`
+        )
+      );
+      onGoogleSuccess?.(cred.user.displayName ?? null, setupGender);
+    } catch (err) {
+      playSynthesizedSound('error');
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('popup-closed-by-user')) {
+        setErrorMessage(tr('تم إغلاق نافذة تسجيل الدخول قبل الإكمال.', 'Sign-in window was closed before finishing.'));
+      } else {
+        setErrorMessage(
+          tr(
+            'تعذّر تسجيل الدخول عبر Google. تأكد من الاتصال بالإنترنت أو السماح بالنوافذ المنبثقة.',
+            'Google sign-in failed. Check your connection or allow popups.'
+          )
+        );
+      }
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   const isPrivacyEyesActive = isPasswordFocused || (authMode === 'pin' && pinDigits.length > 0);
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className="relative min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col justify-between overflow-x-hidden p-3 sm:p-6 transition-colors duration-700 select-none font-sans"
       style={{
         backgroundImage: isLampOn
@@ -374,7 +484,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
       }}
     >
       {/* Top Header Navigation */}
-      <header className="relative z-30 w-full max-w-5xl mx-auto flex items-center justify-between gap-2 pt-2">
+      <header className="relative z-30 w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-2">
           {!isSetupMode && (
             <button
@@ -387,7 +497,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5 text-amber-400" />
-              <span>إعداد حساب جديد</span>
+              <span>{tr('إعداد حساب جديد', 'New Account Setup')}</span>
             </button>
           )}
 
@@ -400,7 +510,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               }}
               className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer"
             >
-              العودة لتسجيل الدخول
+              {tr('العودة لتسجيل الدخول', 'Back to Login')}
             </button>
           )}
 
@@ -411,13 +521,22 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white text-xs font-bold flex items-center gap-1.5 border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer"
             >
               <Headphones className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">الدعم الفني | المطور</span>
+              <span className="hidden sm:inline">{tr('الدعم الفني | المطور', 'Support | Developer')}</span>
             </button>
           )}
         </div>
 
-        {/* Instant Glow Color Switcher & Sound */}
+        {/* Instant Language, Glow Color Switcher & Sound */}
         <div className="flex items-center gap-2 bg-slate-900 border border-slate-700 border-b-[3px] border-b-slate-950 px-3 py-1.5 rounded-2xl shadow-sm">
+          <button
+            type="button"
+            onClick={() => setLang(isEn ? 'ar' : 'en')}
+            title={tr('تبديل اللغة إلى الإنجليزية', 'Switch to Arabic')}
+            className="px-2 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 flex items-center gap-1 border border-slate-700 cursor-pointer"
+          >
+            <Globe className="w-3 h-3" style={{ color: activeColor.hex }} />
+            <span>{isEn ? 'العربية' : 'EN'}</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -425,7 +544,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               setSoundEnabled(nextVal);
               localStorage.setItem(STORAGE_SOUND_KEY, String(nextVal));
             }}
-            title={soundEnabled ? 'كتم الصوت' : 'تفعيل المؤثرات الصوتية'}
+            title={soundEnabled ? tr('كتم الصوت', 'Mute sound') : tr('تفعيل المؤثرات الصوتية', 'Enable sound effects')}
             className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center border border-slate-700 cursor-pointer"
             style={{ color: soundEnabled ? activeColor.hex : '#64748b' }}
           >
@@ -624,20 +743,93 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             <span>
               {isLampOn
                 ? isPrivacyEyesActive
-                  ? 'المصباح يحمي خصوصيتك 🔒'
-                  : 'المصباح مضيء — اسحب لإطفائه'
-                : 'اسحب الخيط أو اضغط لإشعال المصباح'}
+                  ? tr('المصباح يحمي خصوصيتك 🔒', 'Lamp protects your privacy 🔒')
+                  : tr('المصباح مضيء — اسحب لإطفائه', 'Lamp is ON — pull cord to switch off')
+                : tr('اسحب الخيط أو اضغط لإشعال المصباح', 'Pull cord or tap to turn lamp ON')}
             </span>
           </button>
         </div>
 
         {/* Auth / PIN / Setup Form Card */}
         <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-md rounded-3xl border border-slate-800 p-5 shadow-2xl">
-          {/* Registered Users Carousel Selector (When not in setup mode) */}
+          {/* زر تبديل اللغة في شاشة الدخول */}
+          <div className="mb-3.5 flex items-center justify-between rounded-2xl bg-slate-950/70 border border-slate-800 px-3 py-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+              <Globe className="w-3.5 h-3.5" style={{ color: activeColor.hex }} />
+              <span>{tr('لغة الواجهة', 'Language')}</span>
+            </div>
+            <div className="inline-flex rounded-xl bg-slate-900 p-0.5 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setLang('ar')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  !isEn ? 'text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
+                }`}
+                style={!isEn ? { backgroundColor: activeColor.hex } : undefined}
+              >
+                العربية
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  isEn ? 'text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
+                }`}
+                style={isEn ? { backgroundColor: activeColor.hex } : undefined}
+              >
+                English
+              </button>
+            </div>
+          </div>
+
+          {/* زر المتابعة باستخدام Google في أعلى شاشة الدخول عند وضع تسجيل الدخول */}
+          {!isSetupMode && (
+            <div className="mb-4 space-y-3">
+              <button
+                type="button"
+                disabled={isGoogleLoading}
+                onClick={handleGoogleLogin}
+                className="w-full h-11 rounded-2xl bg-white hover:bg-slate-100 text-black font-black text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>
+                  {isGoogleLoading
+                    ? tr('جاري المتابعة باستخدام Google...', 'Continuing with Google...')
+                    : tr('المتابعة باستخدام Google', 'Continue with Google')}
+                </span>
+              </button>
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span className="text-[11px] font-bold text-slate-400">
+                  {tr('أو إنشاء حساب جديد', 'Or create a new account')}
+                </span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+            </div>
+          )}
+
+          {/* Registered Users Carousel Selector */}
           {!isSetupMode && users.length > 0 && (
             <div className="mb-4 pb-3 border-b border-slate-800">
               <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
-                <span>المستخدمون المسجلون:</span>
+                <span>{tr('المستخدمون المسجلون:', 'Saved Accounts:')}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -647,7 +839,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                   className="text-amber-400 hover:text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>حساب جديد</span>
+                  <span>{tr('حساب جديد', 'New Account')}</span>
                 </button>
               </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -663,7 +855,9 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                         setPinDigits('');
                         setErrorMessage(null);
                       }}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-2xl border transition-all shrink-0 cursor-pointer text-right ${
+                      className={`flex items-center gap-2 px-3 py-2 rounded-2xl border transition-all shrink-0 cursor-pointer ${
+                        isEn ? 'text-left' : 'text-right'
+                      } ${
                         isSelected
                           ? isFemale
                             ? 'bg-purple-950/70 border-purple-400 text-white shadow-md ring-1 ring-purple-400/50'
@@ -677,7 +871,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                       <div>
                         <div className="text-xs font-black leading-tight text-white">{u.name}</div>
                         <div className="text-[10px] text-slate-400 font-mono">
-                          {isFemale ? 'أنثى' : 'ذكر'} • @{u.username}
+                          {isFemale ? tr('أنثى', 'Female') : tr('ذكر', 'Male')} • @{u.username}
                         </div>
                       </div>
                     </button>
@@ -687,7 +881,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             </div>
           )}
 
-          {/* Dual Auth Tabs (When not in setup mode) */}
+          {/* Dual Auth Tabs */}
           {!isSetupMode && (
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950/70 border border-slate-800 mb-4">
               <button
@@ -701,7 +895,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ color: authMode === 'pin' ? activeColor.hex : undefined }}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>لوحة PIN السريعة</span>
+                <span>{tr('لوحة PIN السريعة', 'Quick PIN Pad')}</span>
               </button>
               <button
                 type="button"
@@ -714,7 +908,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ color: authMode === 'password' ? activeColor.hex : undefined }}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>كلمة المرور</span>
+                <span>{tr('كلمة المرور', 'Password')}</span>
               </button>
             </div>
           )}
@@ -770,7 +964,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                   onClick={handlePinClear}
                   className="h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] text-slate-400 text-xs font-bold cursor-pointer"
                 >
-                  مسح
+                  {tr('مسح', 'Clear')}
                 </button>
                 <button
                   type="button"
@@ -796,7 +990,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ backgroundColor: activeColor.hex }}
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>دخول برمز PIN</span>
+                <span>{tr('دخول برمز PIN', 'Unlock with PIN')}</span>
               </button>
             </div>
           )}
@@ -805,7 +999,9 @@ export const LampLogin: React.FC<LampLoginProps> = ({
           {!isSetupMode && authMode === 'password' && (
             <form onSubmit={handlePasswordLogin} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">اسم المستخدم</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  {tr('اسم المستخدم', 'Username')}
+                </label>
                 <div className="relative">
                   <input
                     type="text"
@@ -813,21 +1009,23 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
                     placeholder="admin"
-                    className="w-full h-10 px-3 pl-8 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className={`w-full h-10 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none`}
                   />
-                  <User className="w-4 h-4 text-slate-500 absolute top-3 left-2.5" />
+                  <User className={`w-4 h-4 text-slate-500 absolute top-3 ${isEn ? 'right-2.5' : 'left-2.5'}`} />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-300">كلمة المرور</label>
+                  <label className="text-xs font-bold text-slate-300">
+                    {tr('كلمة المرور', 'Password')}
+                  </label>
                   <button
                     type="button"
                     onClick={() => setIsForgotModalOpen(true)}
                     className="text-[11px] text-teal-400 hover:underline cursor-pointer"
                   >
-                    نسيت كلمة المرور؟
+                    {tr('نسيت كلمة المرور؟', 'Forgot password?')}
                   </button>
                 </div>
                 <div className="relative">
@@ -839,12 +1037,12 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     onBlur={() => setIsPasswordFocused(false)}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full h-10 px-3 pl-8 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none"
+                    className={`w-full h-10 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute top-2.5 left-2 text-slate-400 hover:text-white cursor-pointer"
+                    className={`absolute top-2.5 ${isEn ? 'right-2' : 'left-2'} text-slate-400 hover:text-white cursor-pointer`}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -857,18 +1055,18 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ backgroundColor: activeColor.hex }}
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>تسجيل الدخول</span>
+                <span>{tr('تسجيل الدخول', 'Sign In')}</span>
               </button>
             </form>
           )}
 
-          {/* First-Run Setup / Register User Mode with Integrated Gender Selector */}
+          {/* First-Run Setup / Register User Mode */}
           {isSetupMode && (
             <form onSubmit={handleCreateAccount} className="space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <h3 className="text-sm font-black text-white flex items-center gap-2">
                   <Sparkles className="w-4 h-4" style={{ color: activeColor.hex }} />
-                  <span>تهيئة حساب جديد واختيار المظهر</span>
+                  <span>{tr('تهيئة حساب جديد واختيار المظهر', 'Create Account & Choose Theme')}</span>
                 </h3>
                 {users.length > 0 && (
                   <button
@@ -879,7 +1077,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     }}
                     className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
                   >
-                    إلغاء والعودة
+                    {tr('إلغاء والعودة', 'Cancel')}
                   </button>
                 )}
               </div>
@@ -887,13 +1085,13 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               {/* Gender Selection Cards */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
-                  نوع الحساب والسمة <span className="text-rose-400">*</span>
+                  {tr('نوع الحساب والسمة', 'Account Mode & Theme')} <span className="text-rose-400">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setSetupGender('female')}
-                    className={`p-3 rounded-2xl border text-right transition-all cursor-pointer relative ${
+                    className={`p-3 rounded-2xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer relative ${
                       setupGender === 'female'
                         ? 'bg-purple-950/60 border-purple-400 shadow-md ring-2 ring-purple-400/40 text-white'
                         : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700'
@@ -905,16 +1103,18 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                         <CheckCircle2 className="w-4 h-4 text-purple-400" />
                       )}
                     </div>
-                    <div className="font-black text-xs mt-1 text-white">أنثى — Routine Her</div>
+                    <div className="font-black text-xs mt-1 text-white">
+                      {tr('أنثى — Routine Her', 'Female — Routine Her')}
+                    </div>
                     <p className="text-[10px] text-purple-300/80 mt-0.5 leading-snug">
-                      تنظيم يوم المرأة، العناية، وتتبع الدورة
+                      {tr('تنظيم يوم المرأة، العناية، وتتبع الدورة', 'Daily wellness, skincare & cycle tracking')}
                     </p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSetupGender('male')}
-                    className={`p-3 rounded-2xl border text-right transition-all cursor-pointer relative ${
+                    className={`p-3 rounded-2xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer relative ${
                       setupGender === 'male'
                         ? 'bg-blue-950/60 border-blue-400 shadow-md ring-2 ring-blue-400/40 text-white'
                         : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700'
@@ -926,11 +1126,54 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                         <CheckCircle2 className="w-4 h-4 text-blue-400" />
                       )}
                     </div>
-                    <div className="font-black text-xs mt-1 text-white">ذكر — Routine Pro</div>
+                    <div className="font-black text-xs mt-1 text-white">
+                      {tr('ذكر — Routine Pro', 'Male — Routine Pro')}
+                    </div>
                     <p className="text-[10px] text-blue-300/80 mt-0.5 leading-snug">
-                      اللياقة البدنية، الإنتاجية، والعبادات
+                      {tr('اللياقة البدنية، الإنتاجية، والعبادات', 'Fitness, productivity & worship habits')}
                     </p>
                   </button>
+                </div>
+              </div>
+
+              {/* زر المتابعة باستخدام Google وخط فاصل فوق حقل الاسم الكامل */}
+              <div className="space-y-3 pt-1">
+                <button
+                  type="button"
+                  disabled={isGoogleLoading}
+                  onClick={handleGoogleLogin}
+                  className="w-full h-11 rounded-2xl bg-white hover:bg-slate-100 text-black font-black text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  <span>
+                    {isGoogleLoading
+                      ? tr('جاري المتابعة باستخدام Google...', 'Continuing with Google...')
+                      : tr('المتابعة باستخدام Google', 'Continue with Google')}
+                  </span>
+                </button>
+                <div className="flex items-center gap-3">
+                  <div className="h-px flex-1 bg-slate-800" />
+                  <span className="text-[11px] font-bold text-slate-400">
+                    {tr('أو إنشاء حساب جديد', 'Or create a new account')}
+                  </span>
+                  <div className="h-px flex-1 bg-slate-800" />
                 </div>
               </div>
 
@@ -938,20 +1181,20 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    الاسم الكامل <span className="text-rose-400">*</span>
+                    {tr('الاسم الكامل', 'Full Name')} <span className="text-rose-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={setupFullName}
                     onChange={(e) => setSetupFullName(e.target.value)}
-                    placeholder="أدخل الاسم الكامل"
+                    placeholder={tr('أدخل الاسم الكامل', 'Enter full name')}
                     className="w-full h-9 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    اسم المستخدم <span className="text-rose-400">*</span>
+                    {tr('اسم المستخدم', 'Username')} <span className="text-rose-400">*</span>
                   </label>
                   <input
                     type="text"
@@ -967,7 +1210,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               {/* Phone (Optional) */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                  رقم الهاتف (اختياري)
+                  {tr('رقم الهاتف (اختياري)', 'Phone Number (Optional)')}
                 </label>
                 <input
                   type="tel"
@@ -982,7 +1225,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    كلمة المرور
+                    {tr('كلمة المرور', 'Password')}
                   </label>
                   <div className="relative">
                     <input
@@ -992,12 +1235,12 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                       onBlur={() => setIsPasswordFocused(false)}
                       onChange={(e) => setSetupPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full h-9 px-2.5 pl-7 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
+                      className={`w-full h-9 px-2.5 ${isEn ? 'pr-7' : 'pl-7'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400`}
                     />
                     <button
                       type="button"
                       onClick={() => setSetupShowPassword(!setupShowPassword)}
-                      className="absolute top-2.5 left-2 text-slate-400 hover:text-white cursor-pointer"
+                      className={`absolute top-2.5 ${isEn ? 'right-2' : 'left-2'} text-slate-400 hover:text-white cursor-pointer`}
                     >
                       {setupShowPassword ? (
                         <EyeOff className="w-3.5 h-3.5" />
@@ -1009,7 +1252,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    رمز PIN (4-6 أرقام)
+                    {tr('رمز PIN (4-6 أرقام)', 'PIN Code (4-6 digits)')}
                   </label>
                   <input
                     type="password"
@@ -1028,7 +1271,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ backgroundColor: activeColor.hex }}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>حفظ وإنشاء الحساب وبدء الاستخدام 🚀</span>
+                <span>{tr('حفظ وإنشاء الحساب وبدء الاستخدام 🚀', 'Create Account & Start 🚀')}</span>
               </button>
             </form>
           )}
@@ -1042,7 +1285,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" style={{ color: activeColor.hex }} />
-                <span>استعادة كلمة المرور</span>
+                <span>{tr('استعادة كلمة المرور', 'Password Recovery')}</span>
               </h3>
               <button
                 type="button"
@@ -1053,8 +1296,10 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               </button>
             </div>
             <p className="text-xs text-slate-300 py-3 leading-relaxed">
-              يتم حفظ كلمات المرور والرموز مشفرة محلياً 100%. في حال نسيان الرمز، تواصل مع الدعم
-              الفني:
+              {tr(
+                'يتم حفظ كلمات المرور والرموز مشفرة محلياً 100%. في حال نسيان الرمز، تواصل مع الدعم الفني:',
+                'Passwords and PINs are encrypted locally 100%. If forgotten, contact technical support:'
+              )}
             </p>
             <div className="space-y-2">
               <a
@@ -1064,14 +1309,14 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>مراسلة واتساب ({supportPhone})</span>
+                <span>{tr('مراسلة واتساب', 'WhatsApp Support')} ({supportPhone})</span>
               </a>
               <a
                 href={`tel:${supportPhone.replace(/\s+/g, '')}`}
                 className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition-all"
               >
                 <PhoneCall className="w-4 h-4" style={{ color: activeColor.hex }} />
-                <span>اتصال هاتفي مباشر</span>
+                <span>{tr('اتصال هاتفي مباشر', 'Direct Phone Call')}</span>
               </a>
             </div>
           </div>

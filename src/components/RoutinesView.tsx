@@ -2,13 +2,16 @@ import { useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import {
   addDays,
-  DAY_LABELS_SHORT,
   formatDurationArabic,
   getCategoryLabel,
+  getDayLabelsShort,
+  getLocalizedRoutineNotes,
+  getLocalizedRoutineTitle,
+  getLocalizedTemplates,
   resolveCategoryMeta,
-  ROUTINE_TEMPLATES,
   toDateKey,
 } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   CategoryConfig,
   DailyLog,
@@ -74,11 +77,49 @@ export function RoutinesView({
   onOpenNewRoutine,
   onAddTemplate,
 }: RoutinesViewProps) {
+  const { lang, isEn, tr } = useLanguage();
+  const dayLabelsShort = getDayLabelsShort(lang);
+  const localizedTemplates = useMemo(() => getLocalizedTemplates(lang), [lang]);
   const [activeFilter, setActiveFilter] = useState<'all' | TimeBlock>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [addedTemplateIds, setAddedTemplateIds] = useState<string[]>([]);
+
+  const blockOrder: { id: TimeBlock; heading: string; description: string }[] = [
+    {
+      id: 'morning',
+      heading: tr('روتين الصباح', 'Morning Routine'),
+      description: isEn
+        ? 'Fajr, adhkar, daily Quran, movement, morning care, and breakfast.'
+        : gender === 'male'
+          ? 'الفجر، الأذكار، ورد القرآن، الحركة، العناية الشخصية الصباحية، والفطور.'
+          : 'الفجر، الأذكار، ورد القرآن، الحركة، العناية بالبشرة الصباحية، والفطور.',
+    },
+    {
+      id: 'midday',
+      heading: tr('منتصف اليوم', 'Midday'),
+      description: tr(
+        'جلسات التركيز، الاستراحات الخفيفة، والنشاط بعد الظهيرة.',
+        'Deep focus blocks, short breaks, and afternoon movement.'
+      ),
+    },
+    {
+      id: 'evening',
+      heading: tr('روتين المساء والنوم', 'Evening & Bedtime'),
+      description: tr(
+        'العناية المسائية، أذكار المساء، والتهيئة لنوم هادئ ومريح.',
+        'Evening care, evening adhkar, and winding down for restful sleep.'
+      ),
+    },
+  ];
+
+  const blockLabels: Record<'all' | TimeBlock, string> = {
+    all: tr('الكل', 'All'),
+    morning: tr('الصباح', 'Morning'),
+    midday: tr('الظهيرة', 'Midday'),
+    evening: tr('المساء', 'Evening'),
+  };
 
   const existingTitles = useMemo(
     () => new Set(routines.map((r) => r.title.trim())),
@@ -122,8 +163,8 @@ export function RoutinesView({
 
   const visibleBlocks =
     activeFilter === 'all'
-      ? BLOCK_ORDER
-      : BLOCK_ORDER.filter((b) => b.id === activeFilter);
+      ? blockOrder
+      : blockOrder.filter((b) => b.id === activeFilter);
 
   const handleAddTemplate = (tpl: RoutineTemplate) => {
     onAddTemplate(tpl);
@@ -146,14 +187,16 @@ export function RoutinesView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-              المهام ومكتبة الروتين
+              {tr('المهام ومكتبة الروتين', 'Routines & Habit Library')}
             </h1>
             <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-              {gender === 'male'
-                ? 'فعّل المهام أو أوقفها مؤقتاً، وتابع إنجاز اليوم وأيام التكرار لكل عادة.'
-                : 'فعّلي المهام أو أوقفيها مؤقتاً، وتابعي إنجاز اليوم وأيام التكرار لكل عادة.'}{' '}
+              {isEn
+                ? 'Enable or pause routines, track today’s completion, and customize repeat days.'
+                : gender === 'male'
+                  ? 'فعّل المهام أو أوقفها مؤقتاً، وتابع إنجاز اليوم وأيام التكرار لكل عادة.'
+                  : 'فعّلي المهام أو أوقفيها مؤقتاً، وتابعي إنجاز اليوم وأيام التكرار لكل عادة.'}{' '}
               <span className="font-mono text-xs text-[#6B2D5C] dark:text-[#DBA3CE] tabular-nums">
-                ({enabledCount} مفعّلة · {doneTodayCount}/{scheduledTodayCount} لليوم)
+                ({enabledCount} {tr('مفعّلة', 'active')} · {doneTodayCount}/{scheduledTodayCount} {tr('لليوم', 'today')})
               </span>
             </p>
           </div>
@@ -165,13 +208,13 @@ export function RoutinesView({
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#6B2D5C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#552349] transition-colors dark:bg-[#8E437C] dark:hover:bg-[#7A376A] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>مهمة جديدة</span>
+              <span>{tr('مهمة جديدة', 'New Routine')}</span>
             </button>
 
             {/* Interactive Segmented Block Filter */}
             <div
               role="tablist"
-              aria-label="تصفية الفترات"
+              aria-label={tr('تصفية الفترات', 'Filter time blocks')}
               className="inline-flex items-center gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-1"
             >
               {(['all', 'morning', 'midday', 'evening'] as const).map((tab) => {
@@ -189,7 +232,7 @@ export function RoutinesView({
                         : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
                     }`}
                   >
-                    {BLOCK_LABELS[tab]}
+                    {blockLabels[tab]}
                   </button>
                 );
               })}
@@ -200,24 +243,24 @@ export function RoutinesView({
         {/* شريط البحث والتصفية حسب الحالة والتصنيف */}
         <div className="rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7A8494]" />
+            <Search className={`pointer-events-none absolute ${isEn ? 'left-3.5' : 'right-3.5'} top-1/2 -translate-y-1/2 h-4 w-4 text-[#7A8494]`} />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث عن مهمة بالاسم أو الملاحظات..."
-              aria-label="بحث في المهام"
-              className="w-full min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-3 py-1.5 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
+              placeholder={tr('ابحث عن مهمة بالاسم أو الملاحظات...', 'Search routines by name or notes...')}
+              aria-label={tr('بحث في المهام', 'Search routines')}
+              className={`w-full min-h-[40px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${isEn ? 'pl-10 pr-3' : 'pr-10 pl-3'} py-1.5 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none`}
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: 'all', label: 'الكل' },
-                { id: 'enabled', label: 'المفعّلة' },
-                { id: 'paused', label: 'المتوقفة' },
-                { id: 'done_today', label: 'منجزة اليوم' },
+                { id: 'all', label: tr('الكل', 'All') },
+                { id: 'enabled', label: tr('المفعّلة', 'Active') },
+                { id: 'paused', label: tr('المتوقفة', 'Paused') },
+                { id: 'done_today', label: tr('منجزة اليوم', 'Done Today') },
               ] as const
             ).map((s) => (
               <button
@@ -237,13 +280,13 @@ export function RoutinesView({
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="تصفية حسب التصنيف"
+              aria-label={tr('تصفية حسب التصنيف', 'Filter by category')}
               className="min-h-[36px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3 py-1 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
             >
-              <option value="ALL">كل التصنيفات</option>
+              <option value="ALL">{tr('كل التصنيفات', 'All Categories')}</option>
               {filterCategories.map((c) => (
                 <option key={c} value={c}>
-                  {getCategoryLabel(c, gender, categories)}
+                  {getCategoryLabel(c, gender, categories, lang)}
                 </option>
               ))}
             </select>
@@ -262,12 +305,17 @@ export function RoutinesView({
               if (statusFilter === 'enabled' && !r.enabled) return false;
               if (statusFilter === 'paused' && r.enabled) return false;
               if (statusFilter === 'done_today' && !completedSet.has(r.id)) return false;
-              if (
-                normalizedQuery &&
-                !r.title.toLowerCase().includes(normalizedQuery) &&
-                !r.notes.toLowerCase().includes(normalizedQuery)
-              ) {
-                return false;
+              if (normalizedQuery) {
+                const localizedTitle = getLocalizedRoutineTitle(r, lang).toLowerCase();
+                const localizedNotes = getLocalizedRoutineNotes(r, lang).toLowerCase();
+                if (
+                  !r.title.toLowerCase().includes(normalizedQuery) &&
+                  !r.notes.toLowerCase().includes(normalizedQuery) &&
+                  !localizedTitle.includes(normalizedQuery) &&
+                  !localizedNotes.includes(normalizedQuery)
+                ) {
+                  return false;
+                }
               }
               return true;
             })
@@ -284,20 +332,18 @@ export function RoutinesView({
                     {blockMeta.heading}
                   </h2>
                   <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                    {gender === 'male' && blockMeta.id === 'morning'
-                      ? 'الفجر، الأذكار، ورد القرآن، الحركة، العناية الشخصية الصباحية، والفطور.'
-                      : blockMeta.description}
+                    {blockMeta.description}
                   </p>
                 </div>
                 <span className="font-mono text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums shrink-0 pt-1">
-                  {items.length} مهام
+                  {items.length} {tr('مهام', 'tasks')}
                 </span>
               </div>
 
               {items.length === 0 ? (
                 <div className="py-8 text-center">
                   <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-                    لا توجد مهام في هذه الفترة حالياً.
+                    {tr('لا توجد مهام في هذه الفترة حالياً.', 'No routines in this time block yet.')}
                   </p>
                   <button
                     type="button"
@@ -305,7 +351,7 @@ export function RoutinesView({
                     className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2 text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831]"
                   >
                     <Plus className="h-4 w-4" />
-                    <span>إضافة مهمة</span>
+                    <span>{tr('إضافة مهمة', 'Add Routine')}</span>
                   </button>
                 </div>
               ) : (
@@ -317,6 +363,7 @@ export function RoutinesView({
                       done: 0,
                       scheduled: 0,
                     };
+                    const routineTitle = getLocalizedRoutineTitle(routine, lang);
                     return (
                       <li
                         key={routine.id}
@@ -331,8 +378,12 @@ export function RoutinesView({
                               onClick={() => onToggleCompleteToday(routine.id)}
                               aria-label={
                                 isDoneToday
-                                  ? `إلغاء إنجاز ${routine.title} لليوم`
-                                  : `إنجاز ${routine.title} لليوم`
+                                  ? isEn
+                                    ? `Undo ${routineTitle} for today`
+                                    : `إلغاء إنجاز ${routineTitle} لليوم`
+                                  : isEn
+                                    ? `Complete ${routineTitle} for today`
+                                    : `إنجاز ${routineTitle} لليوم`
                               }
                               aria-pressed={isDoneToday}
                               className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] hover:border-[#6B2D5C] transition-colors cursor-pointer"
@@ -363,16 +414,16 @@ export function RoutinesView({
                                     : 'text-[#181D24] dark:text-[#F1F4F8]'
                                 }`}
                               >
-                                {routine.title}
+                                {routineTitle}
                               </h3>
                               {!routine.enabled && (
                                 <span className="text-xs text-[#7A8494] dark:text-[#8E97A6]">
-                                  (متوقفة)
+                                  ({tr('متوقفة', 'Paused')})
                                 </span>
                               )}
                               {adherence.scheduled > 0 && (
                                 <span className="font-mono text-[11px] text-[#5B6472] dark:text-[#9BA4B2] bg-[#F3F5F8] dark:bg-[#1E232A] rounded-lg px-2 py-0.5 tabular-nums">
-                                  الأسبوع: {adherence.done}/{adherence.scheduled}
+                                  {tr('الأسبوع:', 'Week:')} {adherence.done}/{adherence.scheduled}
                                 </span>
                               )}
                             </div>
@@ -382,15 +433,15 @@ export function RoutinesView({
                               </span>{' '}
                               <span aria-hidden="true">·</span>{' '}
                               <span className="font-mono tabular-nums">
-                                {formatDurationArabic(routine.durationMinutes)}
+                                {formatDurationArabic(routine.durationMinutes, lang)}
                               </span>{' '}
                               <span aria-hidden="true">·</span>{' '}
                               <span className={`font-medium ${catMeta.textClass}`}>
-                                {getCategoryLabel(routine.category, gender, categories)}
+                                {getCategoryLabel(routine.category, gender, categories, lang)}
                               </span>{' '}
                               <span aria-hidden="true">·</span>{' '}
                               <span className="font-mono tabular-nums">{routine.steps.length}</span>{' '}
-                              خطوات
+                              {tr('خطوات', 'steps')}
                             </p>
                           </div>
                         </div>
@@ -399,9 +450,9 @@ export function RoutinesView({
                           {/* Inline 7-Day Selector Buttons */}
                           <div
                             className="flex items-center gap-1"
-                            aria-label={`أيام التكرار لمهمة ${routine.title}`}
+                            aria-label={isEn ? `Repeat days for ${routineTitle}` : `أيام التكرار لمهمة ${routineTitle}`}
                           >
-                            {DAY_LABELS_SHORT.map((letter, idx) => {
+                            {dayLabelsShort.map((letter, idx) => {
                               const active = routine.daysOfWeek.includes(idx);
                               return (
                                 <button
@@ -429,8 +480,12 @@ export function RoutinesView({
                               aria-checked={routine.enabled}
                               aria-label={
                                 routine.enabled
-                                  ? `إيقاف ${routine.title}`
-                                  : `تفعيل ${routine.title}`
+                                  ? isEn
+                                    ? `Pause ${routineTitle}`
+                                    : `إيقاف ${routineTitle}`
+                                  : isEn
+                                    ? `Enable ${routineTitle}`
+                                    : `تفعيل ${routineTitle}`
                               }
                               onClick={() => onToggleEnabled(routine.id)}
                               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors mx-1 ${
@@ -441,14 +496,20 @@ export function RoutinesView({
                             >
                               <span
                                 className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                                  routine.enabled ? '-translate-x-1' : '-translate-x-6'
+                                  routine.enabled
+                                    ? isEn
+                                      ? 'translate-x-6'
+                                      : '-translate-x-1'
+                                    : isEn
+                                      ? 'translate-x-1'
+                                      : '-translate-x-6'
                                 }`}
                               />
                             </button>
                             <button
                               type="button"
                               onClick={() => onEditRoutine(routine)}
-                              aria-label={`تعديل ${routine.title}`}
+                              aria-label={isEn ? `Edit ${routineTitle}` : `تعديل ${routineTitle}`}
                               className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:bg-[#232931] dark:hover:text-[#F1F4F8] transition-colors"
                             >
                               <Pencil className="h-4 w-4" />
@@ -456,7 +517,7 @@ export function RoutinesView({
                             <button
                               type="button"
                               onClick={() => onDeleteRoutine(routine.id)}
-                              aria-label={`حذف ${routine.title}`}
+                              aria-label={isEn ? `Delete ${routineTitle}` : `حذف ${routineTitle}`}
                               className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#FDF2F4] hover:text-[#9F1239] dark:text-[#9BA4B2] dark:hover:bg-[#2F161D] dark:hover:text-[#F5A3B7] transition-colors"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -473,21 +534,23 @@ export function RoutinesView({
         })}
       </div>
 
-      {/* Curated Arabic Ritual Templates */}
+      {/* Curated Ritual Templates */}
       <section className="space-y-4">
         <div>
           <h2 className="font-display text-2xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-            قوالب مقترحة لإثراء يومك
+            {tr('قوالب مقترحة لإثراء يومك', 'Suggested Habit Templates')}
           </h2>
           <p className="mt-1 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            {gender === 'male'
-              ? 'أضف عادات جاهزة ومرتّبة بضغطة واحدة إلى جدولك الأسبوعي.'
-              : 'أضيفي عادات جاهزة ومرتّبة بضغطة واحدة إلى جدولك الأسبوعي.'}
+            {isEn
+              ? 'Add curated habits to your weekly schedule with a single tap.'
+              : gender === 'male'
+                ? 'أضف عادات جاهزة ومرتّبة بضغطة واحدة إلى جدولك الأسبوعي.'
+                : 'أضيفي عادات جاهزة ومرتّبة بضغطة واحدة إلى جدولك الأسبوعي.'}
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ROUTINE_TEMPLATES.map((tpl) => {
+          {localizedTemplates.map((tpl) => {
             const alreadyAdded =
               addedTemplateIds.includes(tpl.id) || existingTitles.has(tpl.title.trim());
             const catMeta = resolveCategoryMeta(tpl.category, categories);
@@ -500,11 +563,11 @@ export function RoutinesView({
                 <div>
                   <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                     <span className={`font-medium ${catMeta.textClass}`}>
-                      {getCategoryLabel(tpl.category, gender, categories)}
+                      {getCategoryLabel(tpl.category, gender, categories, lang)}
                     </span>{' '}
                     <span aria-hidden="true">·</span>{' '}
                     <span className="font-mono tabular-nums">
-                      {formatDurationArabic(tpl.durationMinutes)}
+                      {formatDurationArabic(tpl.durationMinutes, lang)}
                     </span>
                   </p>
                   <h3 className="mt-1.5 font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
@@ -517,7 +580,7 @@ export function RoutinesView({
 
                 <div className="mt-5 pt-4 border-t border-[#EEF0F3] dark:border-[#242A33] flex items-center justify-between gap-3">
                   <span className="font-mono text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-                    {tpl.steps.length} خطوات <span aria-hidden="true">·</span>{' '}
+                    {tpl.steps.length} {tr('خطوات', 'steps')} <span aria-hidden="true">·</span>{' '}
                     <span dir="ltr">{tpl.scheduledTime}</span>
                   </span>
 
@@ -534,12 +597,12 @@ export function RoutinesView({
                     {alreadyAdded ? (
                       <>
                         <Check className="h-3.5 w-3.5" />
-                        <span>مضافة لجدولك</span>
+                        <span>{tr('مضافة لجدولك', 'Added')}</span>
                       </>
                     ) : (
                       <>
                         <Plus className="h-3.5 w-3.5" />
-                        <span>إضافة للجدول</span>
+                        <span>{tr('إضافة للجدول', 'Add to Schedule')}</span>
                       </>
                     )}
                   </button>

@@ -2,11 +2,13 @@ import { ChangeEvent, useMemo, useRef, useState } from 'react';
 import { Bell, Download, Moon, RotateCcw, Search, Sun, Upload } from 'lucide-react';
 import {
   getMoodLabel,
+  getSkinTypeLabel,
   getUserGoalLabel,
   SKIN_TYPE_LABELS,
   toDateKey,
   USER_GOAL_LABELS,
 } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   DailyLog,
   MoodOption,
@@ -51,6 +53,7 @@ export function JournalView({
   onImportData,
   onResetDefaults,
 }: JournalViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [moodFilter, setMoodFilter] = useState<'الكل' | MoodOption>('الكل');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -75,7 +78,7 @@ export function JournalView({
         if (moodFilter !== 'الكل' && entry.mood !== moodFilter) return false;
         if (query) {
           const inNote = entry.reflection.toLowerCase().includes(query);
-          const displayMood = entry.mood ? getMoodLabel(entry.mood, user.gender) : '';
+          const displayMood = entry.mood ? getMoodLabel(entry.mood, user.gender, lang) : '';
           const inMood =
             (entry.mood ?? '').toLowerCase().includes(query) ||
             displayMood.toLowerCase().includes(query);
@@ -85,7 +88,7 @@ export function JournalView({
         return true;
       })
       .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
-  }, [logs, searchQuery, moodFilter, user.gender]);
+  }, [logs, searchQuery, moodFilter, user.gender, lang]);
 
   const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -94,11 +97,16 @@ export function JournalView({
     reader.onload = () => {
       const result = onImportData(String(reader.result ?? ''));
       if (result.ok) {
-        setStatusMessage({ type: 'success', text: 'تم استعادة النسخة الاحتياطية بنجاح.' });
+        setStatusMessage({
+          type: 'success',
+          text: tr('تم استعادة النسخة الاحتياطية بنجاح.', 'Backup restored successfully.'),
+        });
       } else {
         setStatusMessage({
           type: 'error',
-          text: result.error ?? 'تعذّر استعادة النسخة الاحتياطية.',
+          text:
+            result.error ??
+            tr('تعذّر استعادة النسخة الاحتياطية.', 'Could not restore backup file.'),
         });
       }
     };
@@ -109,7 +117,10 @@ export function JournalView({
   const handleToggleNotifications = async () => {
     if (preferences.notificationsEnabled) {
       onUpdatePreferences({ notificationsEnabled: false });
-      setStatusMessage({ type: 'success', text: 'تم إيقاف تذكيرات المتصفح.' });
+      setStatusMessage({
+        type: 'success',
+        text: tr('تم إيقاف تذكيرات المتصفح.', 'Browser notifications disabled.'),
+      });
       return;
     }
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -117,20 +128,32 @@ export function JournalView({
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
           onUpdatePreferences({ notificationsEnabled: true });
-          setStatusMessage({ type: 'success', text: 'تم تفعيل تذكيرات المواعيد بنجاح.' });
+          setStatusMessage({
+            type: 'success',
+            text: tr('تم تفعيل تذكيرات المواعيد بنجاح.', 'Routine reminders enabled.'),
+          });
         } else {
           setStatusMessage({
             type: 'error',
-            text: 'لم يتم منح إذن الإشعارات في المتصفح.',
+            text: tr(
+              'لم يتم منح إذن الإشعارات في المتصفح.',
+              'Notification permission was not granted in the browser.'
+            ),
           });
         }
       } catch {
         onUpdatePreferences({ notificationsEnabled: true });
-        setStatusMessage({ type: 'success', text: 'تم حفظ تفضيل التذكيرات.' });
+        setStatusMessage({
+          type: 'success',
+          text: tr('تم حفظ تفضيل التذكيرات.', 'Reminder preference saved.'),
+        });
       }
     } else {
       onUpdatePreferences({ notificationsEnabled: true });
-      setStatusMessage({ type: 'success', text: 'تم حفظ تفضيل التذكيرات محلياً.' });
+      setStatusMessage({
+        type: 'success',
+        text: tr('تم حفظ تفضيل التذكيرات محلياً.', 'Reminder preference saved locally.'),
+      });
     }
   };
 
@@ -138,12 +161,14 @@ export function JournalView({
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          ملفي الشخصي ويومياتي
+          {tr('ملفي الشخصي ويومياتي', 'Profile & Daily Journal')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          {user.gender === 'male'
-            ? 'حدّث بياناتك الشخصية، وتصفّح ملاحظاتك اليومية، واحفظ نسخة احتياطية من بياناتك.'
-            : 'حدّثي بياناتك الشخصية، وتصفّحي ملاحظاتك اليومية، واحفظي نسخة احتياطية من بياناتك.'}
+          {isEn
+            ? 'Update your personal profile, browse daily reflections, and export or restore your backup.'
+            : user.gender === 'male'
+              ? 'حدّث بياناتك الشخصية، وتصفّح ملاحظاتك اليومية، واحفظ نسخة احتياطية من بياناتك.'
+              : 'حدّثي بياناتك الشخصية، وتصفّحي ملاحظاتك اليومية، واحفظي نسخة احتياطية من بياناتك.'}
         </p>
       </div>
 
@@ -156,12 +181,14 @@ export function JournalView({
               htmlFor="journal-today-note"
               className="block font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]"
             >
-              تدوينة اليوم
+              {tr('تدوينة اليوم', "Today's Entry")}
             </label>
             <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              {user.gender === 'male'
-                ? 'دوّن ما أسعدك أو ما لاحظته على طاقتك ويومك ('
-                : 'دوّني ما أسعدكِ أو ما لاحظتِه على طاقتكِ وبشرتكِ اليوم ('}
+              {isEn
+                ? 'Write down what lifted your mood or how your energy felt today ('
+                : user.gender === 'male'
+                  ? 'دوّن ما أسعدك أو ما لاحظته على طاقتك ويومك ('
+                  : 'دوّني ما أسعدكِ أو ما لاحظتِه على طاقتكِ وبشرتكِ اليوم ('}
               <span className="font-mono tabular-nums" dir="ltr">
                 {todayKey}
               </span>
@@ -173,9 +200,11 @@ export function JournalView({
               value={todayLog?.reflection ?? ''}
               onChange={(e) => onUpdateTodayReflection(e.target.value)}
               placeholder={
-                user.gender === 'male'
-                  ? 'اكتب بحرية — يُحفظ كل شيء تلقائياً على جهازك...'
-                  : 'اكتبي بحرية — يُحفظ كل شيء تلقائياً على جهازك...'
+                isEn
+                  ? 'Write freely — everything is saved automatically...'
+                  : user.gender === 'male'
+                    ? 'اكتب بحرية — يُحفظ كل شيء تلقائياً على جهازك...'
+                    : 'اكتبي بحرية — يُحفظ كل شيء تلقائياً على جهازك...'
               }
               className="mt-3 w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-4 py-3 text-sm leading-relaxed text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
             />
@@ -184,18 +213,24 @@ export function JournalView({
           {/* Search & Mood Filter + Timeline */}
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
             <div className="relative">
-              <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8494]" />
+              <Search
+                className={`pointer-events-none absolute ${isEn ? 'left-3.5' : 'right-3.5'} top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A8494]`}
+              />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
-                  user.gender === 'male'
-                    ? 'ابحث في الملاحظات أو التواريخ...'
-                    : 'ابحثي في الملاحظات أو التواريخ...'
+                  isEn
+                    ? 'Search notes or dates...'
+                    : user.gender === 'male'
+                      ? 'ابحث في الملاحظات أو التواريخ...'
+                      : 'ابحثي في الملاحظات أو التواريخ...'
                 }
-                aria-label="البحث في اليوميات"
-                className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
+                aria-label={tr('البحث في اليوميات', 'Search journal')}
+                className={`w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${
+                  isEn ? 'pl-10 pr-4' : 'pr-10 pl-4'
+                } py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none`}
               />
             </div>
 
@@ -214,7 +249,7 @@ export function JournalView({
                         : 'bg-[#EFF2F5] text-[#5B6472] hover:text-[#181D24] dark:bg-[#1E232A] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
                     }`}
                   >
-                    {mood === 'الكل' ? 'الكل' : getMoodLabel(mood, user.gender)}
+                    {mood === 'الكل' ? tr('الكل', 'All') : getMoodLabel(mood, user.gender, lang)}
                   </button>
                 );
               })}
@@ -222,13 +257,13 @@ export function JournalView({
 
             {entries.length === 0 ? (
               <p className="py-10 text-center text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-                لا توجد تدوينات مطابقة للبحث الحالي.
+                {tr('لا توجد تدوينات مطابقة للبحث الحالي.', 'No journal entries match your search.')}
               </p>
             ) : (
               <ul className="divide-y divide-[#EEF0F3] dark:divide-[#242A33]">
                 {entries.map((entry) => {
                   const parsedDate = new Date(`${entry.dateKey}T12:00:00`);
-                  const dateLabel = parsedDate.toLocaleDateString('ar-SA', {
+                  const dateLabel = parsedDate.toLocaleDateString(isEn ? 'en-US' : 'ar-SA', {
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',
@@ -250,30 +285,30 @@ export function JournalView({
                         {entry.mood && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>{getMoodLabel(entry.mood, user.gender)}</span>
+                            <span>{getMoodLabel(entry.mood, user.gender, lang)}</span>
                           </>
                         )}
                         {entry.energyLevel && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">
-                              الطاقة {entry.energyLevel}/5
+                              {tr(`الطاقة ${entry.energyLevel}/5`, `Energy ${entry.energyLevel}/5`)}
                             </span>
                           </>
                         )}
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">
-                          {entry.completedRoutineIds.length}/{scheduledCount} مهام
+                          {entry.completedRoutineIds.length}/{scheduledCount} {tr('مهام', 'tasks')}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">
-                          {entry.waterGlasses} أكواب ماء
+                          {entry.waterGlasses} {tr('أكواب ماء', 'cups')}
                         </span>
                       </div>
                       <p className="text-sm leading-relaxed text-[#374151] dark:text-[#D1D8E2]">
                         {entry.reflection.trim()
                           ? entry.reflection
-                          : 'لم تُكتب ملاحظة نصية لهذا اليوم.'}
+                          : tr('لم تُكتب ملاحظة نصية لهذا اليوم.', 'No text note written for this day.')}
                       </p>
                     </li>
                   );
@@ -285,10 +320,10 @@ export function JournalView({
 
         {/* Secondary 5 Columns: User Profile Entity + Preferences + Local Backup */}
         <aside className="lg:col-span-5 space-y-6">
-          {/* User Profile Card matching Android User Entity */}
+          {/* User Profile Card */}
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
             <h2 className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              الملف الشخصي
+              {tr('الملف الشخصي', 'Personal Profile')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -297,7 +332,7 @@ export function JournalView({
                   htmlFor="user-name"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  الاسم
+                  {tr('الاسم', 'Name')}
                 </label>
                 <input
                   id="user-name"
@@ -313,7 +348,7 @@ export function JournalView({
                   htmlFor="user-age"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  العمر
+                  {tr('العمر', 'Age')}
                 </label>
                 <input
                   id="user-age"
@@ -337,7 +372,7 @@ export function JournalView({
                   htmlFor="user-city"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  المدينة
+                  {tr('المدينة', 'City')}
                 </label>
                 <input
                   id="user-city"
@@ -353,7 +388,7 @@ export function JournalView({
                   htmlFor="user-skin-type"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  نوع البشرة
+                  {tr('نوع البشرة', 'Skin Type')}
                 </label>
                 <select
                   id="user-skin-type"
@@ -365,7 +400,7 @@ export function JournalView({
                 >
                   {(Object.keys(SKIN_TYPE_LABELS) as SkinType[]).map((skin) => (
                     <option key={skin} value={skin}>
-                      {SKIN_TYPE_LABELS[skin]}
+                      {getSkinTypeLabel(skin, lang)}
                     </option>
                   ))}
                 </select>
@@ -377,7 +412,7 @@ export function JournalView({
                 htmlFor="user-goal"
                 className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
               >
-                الهدف الأساسي
+                {tr('الهدف الأساسي', 'Primary Goal')}
               </label>
               <select
                 id="user-goal"
@@ -387,7 +422,7 @@ export function JournalView({
               >
                 {(Object.keys(USER_GOAL_LABELS) as UserGoal[]).map((goal) => (
                   <option key={goal} value={goal}>
-                    {getUserGoalLabel(goal, user.gender)}
+                    {getUserGoalLabel(goal, user.gender, lang)}
                   </option>
                 ))}
               </select>
@@ -399,7 +434,7 @@ export function JournalView({
                   htmlFor="user-wake"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  وقت الاستيقاظ
+                  {tr('وقت الاستيقاظ', 'Wake-up Time')}
                 </label>
                 <input
                   id="user-wake"
@@ -415,7 +450,7 @@ export function JournalView({
                   htmlFor="user-sleep"
                   className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
                 >
-                  وقت النوم
+                  {tr('وقت النوم', 'Bedtime')}
                 </label>
                 <input
                   id="user-sleep"
@@ -431,7 +466,7 @@ export function JournalView({
           {/* App Preferences & Local Backup */}
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
             <h2 className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              الإعدادات والنسخ الاحتياطي
+              {tr('الإعدادات والنسخ الاحتياطي', 'Preferences & Backup')}
             </h2>
 
             {/* Daily Water Goal */}
@@ -440,7 +475,7 @@ export function JournalView({
                 htmlFor="pref-water-goal"
                 className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
               >
-                هدف الماء اليومي (أكواب)
+                {tr('هدف الماء اليومي (أكواب)', 'Daily Water Goal (cups)')}
               </label>
               <input
                 id="pref-water-goal"
@@ -463,7 +498,7 @@ export function JournalView({
             {/* Theme Selector */}
             <div>
               <span className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5">
-                المظهر
+                {tr('المظهر', 'Appearance')}
               </span>
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#111418] p-1">
                 <button
@@ -477,7 +512,7 @@ export function JournalView({
                   }`}
                 >
                   <Sun className="h-3.5 w-3.5" />
-                  <span>نهاري</span>
+                  <span>{tr('نهاري', 'Light')}</span>
                 </button>
                 <button
                   type="button"
@@ -490,7 +525,7 @@ export function JournalView({
                   }`}
                 >
                   <Moon className="h-3.5 w-3.5" />
-                  <span>ليلي</span>
+                  <span>{tr('ليلي', 'Dark')}</span>
                 </button>
               </div>
             </div>
@@ -500,7 +535,7 @@ export function JournalView({
               <div className="flex items-center gap-2.5 min-w-0">
                 <Bell className="h-4 w-4 text-[#6B2D5C] dark:text-[#DBA3CE] shrink-0" />
                 <span className="text-xs font-medium text-[#181D24] dark:text-[#F1F4F8]">
-                  تنبيهات مواقيت الصلوات والروتين
+                  {tr('تنبيهات مواقيت الصلوات والروتين', 'Prayer & Routine Reminders')}
                 </span>
               </div>
               <button
@@ -516,7 +551,13 @@ export function JournalView({
               >
                 <span
                   className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                    preferences.notificationsEnabled ? '-translate-x-1' : '-translate-x-6'
+                    preferences.notificationsEnabled
+                      ? isEn
+                        ? 'translate-x-6'
+                        : '-translate-x-1'
+                      : isEn
+                        ? 'translate-x-1'
+                        : '-translate-x-6'
                   }`}
                 />
               </button>
@@ -543,7 +584,7 @@ export function JournalView({
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
                 >
                   <Download className="h-4 w-4" />
-                  <span>تصدير نسخة احتياطية (JSON)</span>
+                  <span>{tr('تصدير نسخة احتياطية (JSON)', 'Export Backup (JSON)')}</span>
                 </button>
 
                 <input
@@ -559,7 +600,7 @@ export function JournalView({
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2 text-xs font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
                 >
                   <Upload className="h-4 w-4" />
-                  <span>استعادة نسخة احتياطية</span>
+                  <span>{tr('استعادة نسخة احتياطية', 'Restore Backup')}</span>
                 </button>
 
                 {!confirmReset ? (
@@ -569,14 +610,16 @@ export function JournalView({
                     className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium text-[#9F1239] hover:bg-[#FDF2F4] dark:text-[#F5A3B7] dark:hover:bg-[#2F161D] transition-colors"
                   >
                     <RotateCcw className="h-4 w-4" />
-                    <span>إعادة ضبط الروتين الافتراضي</span>
+                    <span>{tr('إعادة ضبط الروتين الافتراضي', 'Reset Default Routines')}</span>
                   </button>
                 ) : (
                   <div className="rounded-xl bg-[#FDF2F4] dark:bg-[#2F161D] p-3 space-y-2">
                     <p className="text-xs text-[#9F1239] dark:text-[#F5A3B7]">
-                      {user.gender === 'male'
-                        ? 'هل تريد استعادة المهام الافتراضية العشر؟'
-                        : 'هل تريدين استعادة المهام الافتراضية العشر؟'}
+                      {isEn
+                        ? 'Restore the 10 default routine tasks?'
+                        : user.gender === 'male'
+                          ? 'هل تريد استعادة المهام الافتراضية العشر؟'
+                          : 'هل تريدين استعادة المهام الافتراضية العشر؟'}
                     </p>
                     <div className="flex items-center gap-2">
                       <button
@@ -586,19 +629,19 @@ export function JournalView({
                           setConfirmReset(false);
                           setStatusMessage({
                             type: 'success',
-                            text: 'تم استعادة الروتين الافتراضي.',
+                            text: tr('تم استعادة الروتين الافتراضي.', 'Default routines restored.'),
                           });
                         }}
                         className="flex-1 min-h-[38px] rounded-lg bg-[#9F1239] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
                       >
-                        تأكيد الإعادة
+                        {tr('تأكيد الإعادة', 'Confirm Reset')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmReset(false)}
                         className="flex-1 min-h-[38px] rounded-lg bg-white dark:bg-[#171B20] px-3 py-1.5 text-xs font-medium text-[#374151] dark:text-[#CBD5E1]"
                       >
-                        إلغاء
+                        {tr('إلغاء', 'Cancel')}
                       </button>
                     </div>
                   </div>

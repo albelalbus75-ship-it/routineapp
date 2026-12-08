@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Monitor, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'drawer' | 'card';
@@ -13,6 +14,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const { isEn, tr } = useLanguage();
 
   if (isInstalled) {
     return null;
@@ -33,11 +35,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           type="button"
           onClick={handleInstallClick}
-          title={isIOS ? 'تثبيت على الآيفون / الآيباد' : 'تثبيت التطبيق على الجهاز'}
+          title={
+            isIOS
+              ? tr('تثبيت على الآيفون / الآيباد', 'Install on iPhone / iPad')
+              : tr('تثبيت التطبيق على الجهاز', 'Install app on device')
+          }
           className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border border-white/55 dark:border-white/20 bg-white/30 dark:bg-white/10 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.8)] hover:bg-white/50 transition-all cursor-pointer"
         >
           <Download className="h-3.5 w-3.5" style={{ color: accentColor }} />
-          <span>تثبيت التطبيق</span>
+          <span>{tr('تثبيت التطبيق', 'Install App')}</span>
         </button>
 
         {showGuideModal && (
@@ -60,12 +66,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors cursor-pointer"
         >
           <Download className="h-4 w-4 shrink-0" style={{ color: accentColor }} />
-          <span className="flex-1 text-right">
+          <span className={`flex-1 ${isEn ? 'text-left' : 'text-right'}`}>
             {isInstallable
-              ? 'تثبيت نسخة سطح المكتب / الهاتف'
+              ? tr('تثبيت نسخة سطح المكتب / الهاتف', 'Install Desktop / Mobile App')
               : isIOS
-                ? 'تثبيت التطبيق على iOS'
-                : 'تثبيت التطبيق على سطح المكتب'}
+                ? tr('تثبيت التطبيق على iOS', 'Install App on iOS')
+                : tr('تثبيت التطبيق على سطح المكتب', 'Install Desktop App')}
           </span>
         </button>
 
@@ -92,10 +98,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <Monitor className="h-4 w-4" />
         <span>
           {isInstallable
-            ? 'تثبيت نسخة سطح المكتب / التطبيق الآن'
+            ? tr('تثبيت نسخة سطح المكتب / التطبيق الآن', 'Install App Now')
             : isIOS
-              ? 'طريقة التثبيت على iOS'
-              : 'تثبيت كتطبيق سطح مكتب مستقل'}
+              ? tr('طريقة التثبيت على iOS', 'How to Install on iOS')
+              : tr('تثبيت كتطبيق سطح مكتب مستقل', 'Install as Standalone App')}
         </span>
       </button>
 
@@ -117,9 +123,10 @@ interface InstallGuideModalProps {
 }
 
 function InstallGuideModal({ isIOS, accentColor, onClose }: InstallGuideModalProps) {
+  const { dir, tr } = useLanguage();
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
       onClick={onClose}
     >
@@ -137,17 +144,19 @@ function InstallGuideModal({ isIOS, accentColor, onClose }: InstallGuideModalPro
             </span>
             <div>
               <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                {isIOS ? 'تثبيت التطبيق على iPhone / iPad' : 'تثبيت نسخة سطح المكتب والهاتف'}
+                {isIOS
+                  ? tr('تثبيت التطبيق على iPhone / iPad', 'Install on iPhone / iPad')
+                  : tr('تثبيت نسخة سطح المكتب والهاتف', 'Install Desktop & Mobile App')}
               </h3>
               <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                يعمل بدون اتصال بالإنترنت وبواجهة تطبيق مستقل
+                {tr('يعمل بدون اتصال بالإنترنت وبواجهة تطبيق مستقل', 'Works offline as a standalone app')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق"
+            aria-label={tr('إغلاق', 'Close')}
             className="flex h-8 w-8 items-center justify-center rounded-full text-[#5B6472] hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
@@ -157,25 +166,40 @@ function InstallGuideModal({ isIOS, accentColor, onClose }: InstallGuideModalPro
         {isIOS ? (
           <ol className="space-y-2.5 text-xs sm:text-sm text-[#374151] dark:text-[#CBD5E1] leading-relaxed list-decimal list-inside">
             <li>
-              اضغط على زر <strong>المشاركة (Share)</strong> في شريط متصفح Safari بالأسفل.
+              {tr('اضغط على زر ', 'Tap the ')}
+              <strong>{tr('المشاركة (Share)', 'Share')}</strong>
+              {tr(' في شريط متصفح Safari بالأسفل.', ' button in Safari’s bottom bar.')}
             </li>
             <li>
-              مرّر للأسفل واختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.
+              {tr('مرّر للأسفل واختر ', 'Scroll down and choose ')}
+              <strong>{tr('إضافة إلى الشاشة الرئيسية (Add to Home Screen)', 'Add to Home Screen')}</strong>.
             </li>
             <li>
-              اضغط <strong>إضافة (Add)</strong> ليظهر التطبيق بأيقونته المستقلة على جهازك.
+              {tr('اضغط ', 'Tap ')}
+              <strong>{tr('إضافة (Add)', 'Add')}</strong>
+              {tr(' ليظهر التطبيق بأيقونته المستقلة على جهازك.', ' to add the standalone app icon to your device.')}
             </li>
           </ol>
         ) : (
           <ol className="space-y-2.5 text-xs sm:text-sm text-[#374151] dark:text-[#CBD5E1] leading-relaxed list-decimal list-inside">
             <li>
-              في متصفح <strong>Chrome</strong> أو <strong>Edge</strong> على الكمبيوتر أو أندرويد، افتح قائمة المتصفح أو أيقونة التثبيت في شريط العنوان.
+              {tr('في متصفح ', 'In ')}
+              <strong>Chrome</strong> {tr('أو ', 'or ')} <strong>Edge</strong>
+              {tr(
+                ' على الكمبيوتر أو أندرويد، افتح قائمة المتصفح أو أيقونة التثبيت في شريط العنوان.',
+                ' on desktop or Android, open the browser menu or the install icon in the address bar.'
+              )}
             </li>
             <li>
-              اختر <strong>تثبيت التطبيق (Install App)</strong> لتشغيله في نافذة سطح مكتب مستقلة بدون شريط المتصفح.
+              {tr('اختر ', 'Select ')}
+              <strong>{tr('تثبيت التطبيق (Install App)', 'Install App')}</strong>
+              {tr(' لتشغيله في نافذة سطح مكتب مستقلة بدون شريط المتصفح.', ' to run it in a standalone window.')}
             </li>
             <li>
-              أو استخدم ملفات <strong>Electron</strong> و <strong>Android APK</strong> المجهزة داخل المشروع لبناء الحزمة التنفيذية مباشرة.
+              {tr(
+                'أو استخدم ملفات Electron و Android APK المجهزة داخل المشروع لبناء الحزمة التنفيذية مباشرة.',
+                'Or use the bundled Electron and Android APK configs in the repo to build native packages.'
+              )}
             </li>
           </ol>
         )}
@@ -186,7 +210,7 @@ function InstallGuideModal({ isIOS, accentColor, onClose }: InstallGuideModalPro
           className="w-full min-h-[42px] rounded-xl text-xs font-bold text-white transition-opacity hover:opacity-95 cursor-pointer"
           style={{ backgroundColor: accentColor }}
         >
-          فهمت، إغلاق
+          {tr('فهمت، إغلاق', 'Got it, Close')}
         </button>
       </div>
     </div>

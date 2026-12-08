@@ -39,6 +39,9 @@ export interface IslamicEvent {
   title: string;
   hijriDate: string;
   description: string;
+  definition?: string;
+  details?: string;
+  recommendedDeeds?: string[];
   emoji: string;
   type: 'HOLIDAY' | 'BLESSED' | 'WORSHIP' | 'HISTORIC';
 }

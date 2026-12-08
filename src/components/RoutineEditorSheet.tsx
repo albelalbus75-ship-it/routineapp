@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { DAY_LABELS_SHORT, getCategoryLabel, inferTimeBlock } from '../data/defaults';
+import { getCategoryLabel, getDayLabelsShort, inferTimeBlock } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   CategoryConfig,
   Gender,
@@ -50,6 +51,13 @@ export function RoutineEditorSheet({
   onDelete,
   onClose,
 }: RoutineEditorSheetProps) {
+  const { lang, isEn, dir, tr } = useLanguage();
+  const dayLabelsShort = getDayLabelsShort(lang);
+  const blocks: { id: TimeBlock; label: string }[] = [
+    { id: 'morning', label: tr('الصباح', 'Morning') },
+    { id: 'midday', label: tr('الظهيرة', 'Midday') },
+    { id: 'evening', label: tr('المساء', 'Evening') },
+  ];
   // دمج التصنيفات الافتراضية مع أي تصنيفات مخصصة أنشأها المستخدم
   const availableCategories = useMemo(() => {
     const merged = new Set<string>(CATEGORIES);
@@ -125,7 +133,7 @@ export function RoutineEditorSheet({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setErrorMsg('يرجى إدخال اسم المهمة.');
+      setErrorMsg(tr('يرجى إدخال اسم المهمة.', 'Please enter a routine title.'));
       return;
     }
     const finalSteps = newStepText.trim()
@@ -149,6 +157,7 @@ export function RoutineEditorSheet({
 
   return (
     <div
+      dir={dir}
       className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 backdrop-blur-sm p-0 md:p-6"
       role="dialog"
       aria-modal="true"
@@ -167,12 +176,14 @@ export function RoutineEditorSheet({
             id="editor-sheet-title"
             className="font-display text-xl font-semibold text-[#181D24] dark:text-[#F1F4F8]"
           >
-            {editingRoutine ? 'تعديل المهمة' : 'إضافة مهمة جديدة'}
+            {editingRoutine
+              ? tr('تعديل المهمة', 'Edit Routine')
+              : tr('إضافة مهمة جديدة', 'Add New Routine')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق"
+            aria-label={tr('إغلاق', 'Close')}
             className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#5B6472] hover:bg-[#F2F4F7] dark:text-[#9BA4B2] dark:hover:bg-[#232931] transition-colors"
           >
             <X className="h-5 w-5" />
@@ -193,7 +204,7 @@ export function RoutineEditorSheet({
                 htmlFor="routine-title"
                 className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5"
               >
-                اسم المهمة
+                {tr('اسم المهمة', 'Routine Name')}
               </label>
               <input
                 id="routine-title"
@@ -201,9 +212,11 @@ export function RoutineEditorSheet({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
-                  gender === 'male'
-                    ? 'مثال: تمرين صباحي أو ورد القرآن'
-                    : 'مثال: روتين بشرة صباحي أو ورد القرآن'
+                  isEn
+                    ? 'e.g., Morning workout or Quran reading'
+                    : gender === 'male'
+                      ? 'مثال: تمرين صباحي أو ورد القرآن'
+                      : 'مثال: روتين بشرة صباحي أو ورد القرآن'
                 }
                 className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2.5 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
               />
@@ -212,10 +225,10 @@ export function RoutineEditorSheet({
             {/* Time Block Segmented Control */}
             <div>
               <span className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5">
-                الفترة اليومية
+                {tr('الفترة اليومية', 'Time Block')}
               </span>
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#EFF2F5] dark:bg-[#111418] p-1">
-                {BLOCKS.map((item) => (
+                {blocks.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -239,7 +252,7 @@ export function RoutineEditorSheet({
                   htmlFor="routine-category"
                   className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5"
                 >
-                  التصنيف
+                  {tr('التصنيف', 'Category')}
                 </label>
                 <select
                   id="routine-category"
@@ -249,7 +262,7 @@ export function RoutineEditorSheet({
                 >
                   {availableCategories.map((c) => (
                     <option key={c} value={c}>
-                      {getCategoryLabel(c, gender, categories)}
+                      {getCategoryLabel(c, gender, categories, lang)}
                     </option>
                   ))}
                 </select>
@@ -260,7 +273,7 @@ export function RoutineEditorSheet({
                   htmlFor="routine-time"
                   className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5"
                 >
-                  الوقت
+                  {tr('الوقت', 'Time')}
                 </label>
                 <input
                   id="routine-time"
@@ -279,7 +292,7 @@ export function RoutineEditorSheet({
                   htmlFor="routine-duration"
                   className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5"
                 >
-                  المدة (دقيقة)
+                  {tr('المدة (دقيقة)', 'Duration (min)')}
                 </label>
                 <input
                   id="routine-duration"
@@ -296,10 +309,10 @@ export function RoutineEditorSheet({
             {/* Schedule Days */}
             <div>
               <span className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-2">
-                أيام التكرار
+                {tr('أيام التكرار', 'Repeat Days')}
               </span>
               <div className="grid grid-cols-7 gap-1.5">
-                {DAY_LABELS_SHORT.map((letter, idx) => {
+                {dayLabelsShort.map((letter, idx) => {
                   const active = daysOfWeek.includes(idx);
                   return (
                     <button
@@ -323,7 +336,7 @@ export function RoutineEditorSheet({
             {/* Steps */}
             <div>
               <span className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-2">
-                الخطوات الفرعية
+                {tr('الخطوات الفرعية', 'Sub-steps')}
               </span>
               {steps.length > 0 && (
                 <ul className="mb-2.5 space-y-2">
@@ -333,7 +346,7 @@ export function RoutineEditorSheet({
                       className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] px-3.5 py-2 text-sm text-[#181D24] dark:text-[#E8EDF4]"
                     >
                       <span className="truncate">
-                        <span className="font-mono text-xs text-[#6B7280] ml-2 tabular-nums">
+                        <span className={`font-mono text-xs text-[#6B7280] ${isEn ? 'mr-2' : 'ml-2'} tabular-nums`}>
                           {i + 1}.
                         </span>
                         {step.label}
@@ -341,7 +354,7 @@ export function RoutineEditorSheet({
                       <button
                         type="button"
                         onClick={() => removeStep(step.id)}
-                        aria-label={`حذف الخطوة ${step.label}`}
+                        aria-label={isEn ? `Delete step ${step.label}` : `حذف الخطوة ${step.label}`}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#E7EAEF] hover:text-[#9F1239] dark:hover:bg-[#2A313B]"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -350,7 +363,7 @@ export function RoutineEditorSheet({
                   ))}
                 </ul>
               )}
-              <div className="flex gap-2">
+              <div className="flex items-center gap-1.5 max-w-sm">
                 <input
                   type="text"
                   value={newStepText}
@@ -361,16 +374,23 @@ export function RoutineEditorSheet({
                       addStep();
                     }
                   }}
-                  placeholder={gender === 'male' ? 'أضف خطوة فرعية...' : 'أضيفي خطوة فرعية...'}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
+                  placeholder={
+                    isEn
+                      ? 'Add a sub-step...'
+                      : gender === 'male'
+                        ? 'أضف خطوة فرعية...'
+                        : 'أضيفي خطوة فرعية...'
+                  }
+                  className="flex-1 min-w-0 h-9 rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-2.5 py-1.5 text-xs text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={addStep}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] px-4 py-2 text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F2F4F7] dark:hover:bg-[#232931] whitespace-nowrap"
+                  aria-label={tr('إضافة خطوة فرعية', 'Add sub-step')}
+                  title={tr('إضافة', 'Add')}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#DCE0E6] dark:border-[#2F3742] text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F2F4F7] dark:hover:bg-[#232931] transition-colors cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>إضافة</span>
                 </button>
               </div>
             </div>
@@ -381,7 +401,7 @@ export function RoutineEditorSheet({
                 htmlFor="routine-notes"
                 className="block text-sm font-medium text-[#181D24] dark:text-[#E8EDF4] mb-1.5"
               >
-                ملاحظات
+                {tr('ملاحظات', 'Notes')}
               </label>
               <textarea
                 id="routine-notes"
@@ -389,9 +409,11 @@ export function RoutineEditorSheet({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={
-                  gender === 'male'
-                    ? 'ملاحظات اختيارية حول الخطوات أو التذكير...'
-                    : 'ملاحظات اختيارية حول ترتيب المنتجات أو التذكير...'
+                  isEn
+                    ? 'Optional notes about steps or reminders...'
+                    : gender === 'male'
+                      ? 'ملاحظات اختيارية حول الخطوات أو التذكير...'
+                      : 'ملاحظات اختيارية حول ترتيب المنتجات أو التذكير...'
                 }
                 className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2.5 text-sm text-[#181D24] dark:text-[#F1F4F8] placeholder:text-[#8E97A6] focus:border-[#6B2D5C] focus:outline-none"
               />
@@ -401,10 +423,10 @@ export function RoutineEditorSheet({
             <div className="flex items-center justify-between rounded-xl bg-[#F7F8FA] dark:bg-[#1E232A] px-4 py-3">
               <div>
                 <p className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
-                  تفعيل المهمة في الجدول اليومي
+                  {tr('تفعيل المهمة في الجدول اليومي', 'Enable in Daily Schedule')}
                 </p>
                 <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                  يمكنك إيقافها مؤقتاً دون حذفها.
+                  {tr('يمكنك إيقافها مؤقتاً دون حذفها.', 'You can pause it anytime without deleting.')}
                 </p>
               </div>
               <button
@@ -420,7 +442,13 @@ export function RoutineEditorSheet({
               >
                 <span
                   className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                    enabled ? '-translate-x-1' : '-translate-x-6'
+                    enabled
+                      ? isEn
+                        ? 'translate-x-6'
+                        : '-translate-x-1'
+                      : isEn
+                        ? 'translate-x-1'
+                        : '-translate-x-6'
                   }`}
                 />
               </button>
@@ -439,7 +467,7 @@ export function RoutineEditorSheet({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-[#9F1239] hover:bg-[#FDF2F4] dark:text-[#F5A3B7] dark:hover:bg-[#2F161D] transition-colors whitespace-nowrap"
               >
                 <Trash2 className="h-4 w-4" />
-                <span>حذف</span>
+                <span>{tr('حذف', 'Delete')}</span>
               </button>
             ) : (
               <span />
@@ -451,13 +479,13 @@ export function RoutineEditorSheet({
                 onClick={onClose}
                 className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-[#5B6472] hover:bg-[#F2F4F7] dark:text-[#9BA4B2] dark:hover:bg-[#232931] transition-colors whitespace-nowrap"
               >
-                إلغاء
+                {tr('إلغاء', 'Cancel')}
               </button>
               <button
                 type="submit"
                 className="min-h-[44px] rounded-xl bg-[#6B2D5C] px-5 py-2 text-sm font-medium text-white hover:bg-[#552349] active:scale-[0.98] transition-all whitespace-nowrap dark:bg-[#8E437C] dark:hover:bg-[#7A376A]"
               >
-                حفظ المهمة
+                {tr('حفظ المهمة', 'Save Routine')}
               </button>
             </div>
           </div>

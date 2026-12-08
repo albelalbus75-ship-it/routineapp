@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
   BookOpen,
@@ -9,6 +10,7 @@ import {
   Droplets,
   Dumbbell,
   Flame,
+  Globe,
   Headphones,
   Heart,
   KeyRound,
@@ -32,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { AppTab, Gender } from '../types/routine';
 import { SpiritualSectionType } from '../types/spiritual';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -80,8 +83,8 @@ export function NavigationDrawer({
   hideGenderSwitch = false,
 }: NavigationDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
-
   const [drawerNotice, setDrawerNotice] = useState<string | null>(null);
+  const { isEn, setLang, t, tr } = useLanguage();
 
   const handleNav = (tab: AppTab) => {
     onSelectTab(tab);
@@ -111,20 +114,20 @@ export function NavigationDrawer({
               type="button"
               onClick={onStepBack}
               disabled={!canGoBack}
-              aria-label="رجوع خطوة"
-              title="رجوع خطوة"
+              aria-label={t('nav_back')}
+              title={t('nav_back')}
               className={`flex min-h-[40px] min-w-[40px] items-center justify-center rounded-2xl backdrop-blur-xl border transition-all ${
                 canGoBack
                   ? 'bg-white/30 dark:bg-white/10 border-white/60 dark:border-white/20 text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.85)] hover:bg-white/50 active:scale-95'
                   : 'bg-transparent border-transparent text-[#9BA4B2] dark:text-[#4B5563] opacity-35 cursor-default'
               }`}
             >
-              <ArrowRight className="h-5 w-5" />
+              {isEn ? <ArrowLeft className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(true)}
-              aria-label="فتح القائمة الجانبية"
+              aria-label={t('nav_open_menu')}
               className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-2xl bg-white/25 dark:bg-white/10 backdrop-blur-xl border border-white/55 dark:border-white/20 text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.85)] hover:bg-white/45 transition-all active:scale-95"
             >
               <Menu className="h-5 w-5" />
@@ -149,18 +152,22 @@ export function NavigationDrawer({
                 onClick={() =>
                   onSwitchGender(genderTheme.gender === 'female' ? 'male' : 'female')
                 }
-                title="التبديل السريع بين Routine Her و Routine Pro"
+                title={tr('التبديل السريع بين Routine Her و Routine Pro', 'Switch between Routine Her & Routine Pro')}
                 className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border border-white/55 dark:border-white/20 bg-white/25 dark:bg-white/10 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.8)] hover:bg-white/45 transition-all"
               >
-                <span>{genderTheme.gender === 'female' ? '🌸 أنثى' : '🌿 ذكر'}</span>
+                <span>
+                  {genderTheme.gender === 'female'
+                    ? tr('🌸 أنثى', '🌸 Female')
+                    : tr('🌿 ذكر', '🌿 Male')}
+                </span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onOpenNewRoutine}
-              aria-label="مهمة جديدة"
-              title="مهمة جديدة"
+              aria-label={t('nav_new_routine')}
+              title={t('nav_new_routine')}
               className="flex h-[40px] w-[40px] items-center justify-center rounded-2xl text-white backdrop-blur-xl border border-white/60 transition-all duration-150 hover:opacity-95 active:scale-95 shrink-0 shadow-[0_8px_18px_rgba(15,23,42,0.2),inset_0_1.5px_1px_rgba(255,255,255,0.75)]"
               style={{
                 background: `linear-gradient(145deg, ${primary}D9, ${secondary}CC)`,
@@ -182,9 +189,11 @@ export function NavigationDrawer({
 
       {/* Drawer Sidebar Content */}
       <aside
-        aria-label="القائمة الجانبية"
-        className={`fixed top-0 bottom-0 right-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-[#171B20] border-l border-[#E6E8EC] dark:border-[#262C34] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+        aria-label={t('nav_open_menu')}
+        className={`fixed top-0 bottom-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-[#171B20] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
+          isEn
+            ? `left-0 border-r border-[#E6E8EC] dark:border-[#262C34] ${isOpen ? 'translate-x-0' : '-translate-x-full'}`
+            : `right-0 border-l border-[#E6E8EC] dark:border-[#262C34] ${isOpen ? 'translate-x-0' : 'translate-x-full'}`
         }`}
       >
         {/* Drawer Header with Dynamic Gender Gradient */}
@@ -197,8 +206,8 @@ export function NavigationDrawer({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            aria-label="إغلاق القائمة"
-            className="absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+            aria-label={t('nav_close_menu')}
+            className={`absolute top-4 ${isEn ? 'right-4' : 'left-4'} flex h-8 w-8 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -218,7 +227,7 @@ export function NavigationDrawer({
             <div className="flex items-center gap-1.5 text-center">
               <Flame className="h-4 w-4 text-[#FFD54F]" />
               <span className="font-mono text-sm font-bold tabular-nums">{streakDays}</span>
-              <span className="text-[10px] text-white/85">أيام متتالية</span>
+              <span className="text-[10px] text-white/85">{t('nav_streak_days')}</span>
             </div>
             <div className="h-6 w-[1px] bg-white/25" />
             <div className="flex items-center gap-1.5 text-center">
@@ -226,7 +235,7 @@ export function NavigationDrawer({
               <span className="font-mono text-sm font-bold tabular-nums">
                 {completedToday}/{totalToday}
               </span>
-              <span className="text-[10px] text-white/85">مهام اليوم</span>
+              <span className="text-[10px] text-white/85">{t('nav_today_tasks')}</span>
             </div>
           </div>
         </div>
@@ -243,66 +252,66 @@ export function NavigationDrawer({
           {/* Main Sections */}
           <div className="space-y-1">
             <p className="px-3 pb-2 text-xs font-bold" style={{ color: primary }}>
-              الرئيسية
+              {t('nav_main_section')}
             </p>
             <DrawerNavItem
-              label="اليوم"
+              label={t('nav_today')}
               icon={CalendarCheck2}
               active={activeTab === 'today'}
               accentColor={primary}
               onClick={() => handleNav('today')}
             />
             <DrawerNavItem
-              label="الباب الإيماني 🕌"
+              label={t('nav_spiritual_full')}
               icon={Landmark}
               active={activeTab === 'spiritual' && activeSpiritualSection === 'hub'}
               accentColor={primary}
               onClick={() => handleNav('spiritual')}
             />
             <DrawerNavItem
-              label="القرآن الكريم"
+              label={t('nav_quran')}
               icon={BookOpen}
               active={activeTab === 'quran'}
               accentColor={primary}
               onClick={() => handleNav('quran')}
             />
             <DrawerNavItem
-              label="التقويم الهجري"
+              label={t('nav_calendar')}
               icon={Calendar}
               active={activeTab === 'spiritual' && activeSpiritualSection === 'calendar'}
               accentColor={primary}
               onClick={() => handleSpiritualNav('calendar')}
             />
             <DrawerNavItem
-              label="الأهداف الإيمانية"
+              label={t('nav_goals')}
               icon={Target}
               active={activeTab === 'spiritual' && activeSpiritualSection === 'goals'}
               accentColor={primary}
               onClick={() => handleSpiritualNav('goals')}
             />
             <DrawerNavItem
-              label="الصلاة"
+              label={t('nav_prayer')}
               icon={Sparkles}
               active={activeTab === 'prayer'}
               accentColor={primary}
               onClick={() => handleNav('prayer')}
             />
             <DrawerNavItem
-              label="الماء"
+              label={t('nav_water')}
               icon={Droplets}
               active={activeTab === 'water'}
               accentColor={primary}
               onClick={() => handleNav('water')}
             />
             <DrawerNavItem
-              label="الأذكار"
+              label={t('nav_adhkar')}
               icon={Scroll}
               active={activeTab === 'adhkar'}
               accentColor={primary}
               onClick={() => handleNav('adhkar')}
             />
             <DrawerNavItem
-              label="حصن المسلم"
+              label={t('nav_hisn')}
               icon={BookOpen}
               active={activeTab === 'spiritual' && activeSpiritualSection === 'hisn'}
               accentColor={primary}
@@ -312,10 +321,10 @@ export function NavigationDrawer({
 
           <hr className="border-[#EEF0F3] dark:border-[#242A33]" />
 
-          {/* Dynamic Gender-Aware Routines (routinesFor(genderTheme)) */}
+          {/* Dynamic Gender-Aware Routines */}
           <div className="space-y-1">
             <p className="px-3 pb-2 text-xs font-bold" style={{ color: primary }}>
-              الروتينات والأدوات
+              {t('nav_tools_section')}
             </p>
             <DrawerNavItem
               label={genderTheme.fitnessTitle}
@@ -333,7 +342,7 @@ export function NavigationDrawer({
             />
             {genderTheme.showCycleTracking && (
               <DrawerNavItem
-                label="تتبع الدورة والإيقاع"
+                label={t('nav_rhythm')}
                 icon={Moon}
                 active={activeTab === 'rhythm'}
                 accentColor={primary}
@@ -341,35 +350,35 @@ export function NavigationDrawer({
               />
             )}
             <DrawerNavItem
-              label="مكتبة الروتين"
+              label={t('nav_routines_lib')}
               icon={Layers}
               active={activeTab === 'routines'}
               accentColor={primary}
               onClick={() => handleNav('routines')}
             />
             <DrawerNavItem
-              label="بوصلة القبلة"
+              label={t('nav_qibla')}
               icon={Compass}
               active={activeTab === 'qibla'}
               accentColor={primary}
               onClick={() => handleNav('qibla')}
             />
             <DrawerNavItem
-              label="الإحصائيات والأوسمة"
+              label={t('nav_stats')}
               icon={TrendingUp}
               active={activeTab === 'stats'}
               accentColor={primary}
               onClick={() => handleNav('stats')}
             />
             <DrawerNavItem
-              label="مؤقت التركيز (بومودورو)"
+              label={t('nav_focus')}
               icon={Timer}
               active={activeTab === 'focus'}
               accentColor={primary}
               onClick={() => handleNav('focus')}
             />
             <DrawerNavItem
-              label="ملفي ويومياتي"
+              label={t('nav_journal')}
               icon={BookOpen}
               active={activeTab === 'journal'}
               accentColor={primary}
@@ -382,7 +391,7 @@ export function NavigationDrawer({
           {/* Settings & App Info */}
           <div className="space-y-1">
             <p className="px-3 pb-2 text-xs font-bold" style={{ color: primary }}>
-              النظام والتفضيلات
+              {t('nav_system_section')}
             </p>
 
             {/* Quick Gender Switcher Row */}
@@ -397,7 +406,7 @@ export function NavigationDrawer({
                       : 'text-[#5B6472] dark:text-[#9BA4B2] hover:bg-black/5'
                   }`}
                 >
-                  🌸 أنثى (Her)
+                  {tr('🌸 أنثى (Her)', '🌸 Female (Her)')}
                 </button>
                 <button
                   type="button"
@@ -408,21 +417,57 @@ export function NavigationDrawer({
                       : 'text-[#5B6472] dark:text-[#9BA4B2] hover:bg-black/5'
                   }`}
                 >
-                  🌿 ذكر (Pro)
+                  {tr('🌿 ذكر (Pro)', '🌿 Male (Pro)')}
                 </button>
               </div>
             )}
 
             <DrawerNavItem
-              label="الإعدادات"
+              label={t('nav_settings')}
               icon={Settings}
               active={activeTab === 'settings'}
               accentColor={primary}
               onClick={() => handleNav('settings')}
             />
 
+            {/* زر تبديل اللغة ضمن قسم الإعدادات في القائمة الجانبية */}
+            <div className="flex items-center justify-between rounded-xl px-3 py-2.5 bg-[#F7F8FA] dark:bg-[#12161A] border border-[#EEF0F3] dark:border-[#242A33]">
+              <div className="flex items-center gap-2.5">
+                <Globe className="h-4 w-4 shrink-0" style={{ color: primary }} />
+                <span className="text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                  {tr('لغة الواجهة', 'Language')}
+                </span>
+              </div>
+              <div className="inline-flex rounded-lg bg-white dark:bg-[#171B20] p-0.5 border border-[#E6E8EC] dark:border-[#262C34]">
+                <button
+                  type="button"
+                  onClick={() => setLang('ar')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    !isEn
+                      ? 'text-white shadow-xs'
+                      : 'text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24]'
+                  }`}
+                  style={!isEn ? { backgroundColor: primary } : undefined}
+                >
+                  العربية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    isEn
+                      ? 'text-white shadow-xs'
+                      : 'text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24]'
+                  }`}
+                  style={isEn ? { backgroundColor: primary } : undefined}
+                >
+                  English
+                </button>
+              </div>
+            </div>
+
             <DrawerNavItem
-              label="شاشة إعداد الحساب"
+              label={t('nav_setup')}
               icon={UserCog}
               active={false}
               accentColor={primary}
@@ -441,7 +486,7 @@ export function NavigationDrawer({
                   <Sun className="h-5 w-5" style={{ color: primary }} />
                 )}
                 <span className="text-sm font-medium text-[#181D24] dark:text-[#F1F4F8]">
-                  الوضع الليلي
+                  {t('nav_dark_mode')}
                 </span>
               </div>
               <button
@@ -454,25 +499,40 @@ export function NavigationDrawer({
               >
                 <span
                   className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                    isDarkTheme ? '-translate-x-1' : '-translate-x-6'
+                    isEn
+                      ? isDarkTheme
+                        ? 'translate-x-6'
+                        : 'translate-x-1'
+                      : isDarkTheme
+                        ? '-translate-x-1'
+                        : '-translate-x-6'
                   }`}
                 />
               </button>
             </div>
 
             <DrawerNavItem
-              label={genderTheme.gender === 'female' ? 'قيّمي التطبيق' : 'قيّم التطبيق'}
+              label={tr(
+                genderTheme.gender === 'female' ? 'قيّمي التطبيق' : 'قيّم التطبيق',
+                'Rate the App'
+              )}
               icon={Star}
               active={false}
               accentColor={primary}
               onClick={() =>
                 showNotice(
-                  `شكرًا لتقييمك الرائع لتطبيق ${genderTheme.appName} ${genderTheme.emoji}`
+                  tr(
+                    `شكرًا لتقييمك الرائع لتطبيق ${genderTheme.appName} ${genderTheme.emoji}`,
+                    `Thank you for rating ${genderTheme.appName} ${genderTheme.emoji}!`
+                  )
                 )
               }
             />
             <DrawerNavItem
-              label={genderTheme.gender === 'female' ? 'شاركي التطبيق' : 'شارك التطبيق'}
+              label={tr(
+                genderTheme.gender === 'female' ? 'شاركي التطبيق' : 'شارك التطبيق',
+                'Share App'
+              )}
               icon={Share2}
               active={false}
               accentColor={primary}
@@ -485,23 +545,33 @@ export function NavigationDrawer({
                     })
                     .catch(() => {});
                 } else {
-                  showNotice(`تم نسخ رابط ${genderTheme.appName} للمشاركة.`);
+                  showNotice(
+                    tr(
+                      `تم نسخ رابط ${genderTheme.appName} للمشاركة.`,
+                      `${genderTheme.appName} share link copied.`
+                    )
+                  );
                 }
               }}
             />
             <DrawerNavItem
-              label="سياسة الخصوصية"
+              label={t('nav_privacy')}
               icon={Lock}
               active={false}
               accentColor={primary}
               onClick={() =>
-                showNotice('كافة بياناتك تُحفظ محليًا على جهازك لضمان السرية التامة.')
+                showNotice(
+                  tr(
+                    'كافة بياناتك تُحفظ بأمان على جهازك وبحسابك السحابي لضمان السرية التامة.',
+                    'All your data stays private on your device and cloud account.'
+                  )
+                )
               }
             />
             <PWAInstallButton variant="drawer" accentColor={primary} />
             {onOpenContact && (
               <DrawerNavItem
-                label="الدعم الفني | معلومات المطور"
+                label={t('nav_contact')}
                 icon={Headphones}
                 active={false}
                 accentColor="#f59e0b"
@@ -513,7 +583,7 @@ export function NavigationDrawer({
             )}
             {onLockApp && (
               <DrawerNavItem
-                label="قفل التطبيق (شاشة الدخول)"
+                label={t('nav_lock_app')}
                 icon={KeyRound}
                 active={false}
                 accentColor="#3b82f6"
@@ -532,7 +602,7 @@ export function NavigationDrawer({
             {genderTheme.emoji} {genderTheme.appName}
           </p>
           <p className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
-            {genderTheme.tagline} • الإصدار 1.0.0
+            {genderTheme.tagline} • {t('nav_version')}
           </p>
         </div>
       </aside>

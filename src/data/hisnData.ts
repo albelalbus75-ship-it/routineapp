@@ -430,3 +430,25 @@ export const HISN_AL_MUSLIM_CATEGORIES: HisnCategory[] = [
     ],
   },
 ];
+
+const HISN_CATEGORY_EN: Record<string, { title: string; shortTitle: string }> = {
+  morning_evening: { title: 'Morning & Evening Adhkar', shortTitle: 'Morning & Evening' },
+  sleep_waking: { title: 'Sleep & Waking Adhkar', shortTitle: 'Sleep & Waking' },
+  prayer_mosque: { title: 'Prayer & Mosque Adhkar', shortTitle: 'Prayer & Mosque' },
+  home_entry: { title: 'Entering & Leaving Home', shortTitle: 'Home & Exit' },
+  food_drink: { title: 'Food & Drink Adhkar', shortTitle: 'Food & Drink' },
+  travel: { title: 'Travel & Riding Adhkar', shortTitle: 'Travel' },
+  distress_worry: { title: 'Distress, Worry & Grief', shortTitle: 'Relief & Grief' },
+  health_healing: { title: 'Ruqyah & Healing Supplications', shortTitle: 'Illness & Healing' },
+  weather_nature: { title: 'Rain, Wind & Crescent Moon', shortTitle: 'Weather & Moon' },
+  istikhara_general: { title: 'Istikhara & Comprehensive Duas', shortTitle: 'Comprehensive Duas' },
+};
+
+export function getLocalizedHisnCategory(
+  category: HisnCategory,
+  lang: 'ar' | 'en' = 'ar'
+): HisnCategory {
+  if (lang !== 'en') return category;
+  const en = HISN_CATEGORY_EN[category.id];
+  return en ? { ...category, ...en } : category;
+}

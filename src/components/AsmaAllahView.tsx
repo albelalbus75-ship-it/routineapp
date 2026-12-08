@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, X } from 'lucide-react';
-import { ASMA_ALLAH_DATA } from '../data/spiritualData';
+import { X } from 'lucide-react';
+import { ASMA_ALLAH_DATA, getLocalizedAsmaMeaning } from '../data/spiritualData';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { AllahName } from '../types/spiritual';
 
 interface AsmaAllahViewProps {
@@ -10,6 +11,7 @@ interface AsmaAllahViewProps {
 }
 
 export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [selectedName, setSelectedName] = useState<AllahName | null>(null);
 
   const primary = genderTheme.primaryColor;
@@ -17,7 +19,9 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-20">
-      <h1 className="font-display text-lg font-bold">أسماء الله الحسنى ✨</h1>
+      <h1 className="font-display text-lg font-bold">
+        {tr('أسماء الله الحسنى ✨', '99 Names of Allah ✨')}
+      </h1>
 
       {/* Compact Hero Banner */}
       <section
@@ -26,10 +30,17 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
           background: `linear-gradient(135deg, ${primary}, ${secondary})`,
         }}
       >
-        <h2 className="font-arabic text-lg sm:text-xl font-bold">
+        <h2 className="font-arabic text-lg sm:text-xl font-bold" dir="rtl">
           ﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾
         </h2>
-        <p className="text-[11px] text-white/90">الأعراف • 180</p>
+        {isEn && (
+          <p className="text-[11px] text-white/95 italic">
+            &ldquo;And to Allah belong the best names, so invoke Him by them.&rdquo;
+          </p>
+        )}
+        <p className="text-[11px] text-white/90">
+          {tr('الأعراف • 180', 'Al-A\'raf • 180')}
+        </p>
       </section>
 
       {/* Asma Grid */}
@@ -49,7 +60,7 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
             >
               {item.number}
             </span>
-            <span className="font-arabic text-xl sm:text-2xl font-bold text-[#181D24] dark:text-[#F1F4F8] group-hover:scale-105 transition-transform">
+            <span className="font-arabic text-xl sm:text-2xl font-bold text-[#181D24] dark:text-[#F1F4F8] group-hover:scale-105 transition-transform" dir="rtl">
               {item.arabic}
             </span>
             <span className="mt-1 text-[10px] text-[#5B6472] dark:text-[#9BA4B2] font-mono">
@@ -71,6 +82,7 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
               <button
                 type="button"
                 onClick={() => setSelectedName(null)}
+                aria-label={tr('إغلاق', 'Close')}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
               >
                 <X className="h-4 w-4" />
@@ -81,10 +93,12 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
               className="inline-block px-3 py-1 rounded-xl text-xs font-mono font-bold"
               style={{ backgroundColor: `${primary}20`, color: primary }}
             >
-              الاسم رقم {selectedName.number} من 99
+              {isEn
+                ? `Name ${selectedName.number} of 99`
+                : `الاسم رقم ${selectedName.number} من 99`}
             </span>
 
-            <h3 className="font-arabic text-4xl font-bold text-[#181D24] dark:text-[#F1F4F8]">
+            <h3 className="font-arabic text-4xl font-bold text-[#181D24] dark:text-[#F1F4F8]" dir="rtl">
               {selectedName.arabic}
             </h3>
 
@@ -93,7 +107,7 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
             </p>
 
             <p className="text-sm leading-relaxed text-[#181D24] dark:text-[#F1F4F8] bg-[#F7F8FA] dark:bg-[#12161A] p-4 rounded-2xl">
-              {selectedName.meaning}
+              {getLocalizedAsmaMeaning(selectedName, lang)}
             </p>
 
             <button
@@ -102,7 +116,7 @@ export function AsmaAllahView({ genderTheme }: AsmaAllahViewProps) {
               className="w-full min-h-[44px] rounded-2xl text-white font-bold text-xs shadow-sm"
               style={{ backgroundColor: primary }}
             >
-              إغلاق
+              {tr('إغلاق', 'Close')}
             </button>
           </motion.div>
         </div>

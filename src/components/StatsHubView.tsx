@@ -16,11 +16,12 @@ import {
 import {
   addDays,
   calculateRoutineStreak,
-  DAY_LABELS_SHORT,
   getCategoryLabel,
+  getDayLabelsShort,
   resolveCategoryMeta,
   toDateKey,
 } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   CategoryConfig,
   DailyLog,
@@ -58,6 +59,7 @@ export function StatsHubView({
   categories,
   onOpenAdhkar,
 }: StatsHubViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [challengeSettings, setChallengeSettings] = useState(() => loadChallengeSettings());
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -70,8 +72,8 @@ export function StatsHubView({
   }, []);
 
   const adhkarStats = useMemo(
-    () => computeAdhkarStats(challengeSettings),
-    [challengeSettings, refreshTick]
+    () => computeAdhkarStats(challengeSettings, lang),
+    [challengeSettings, refreshTick, lang]
   );
 
   const handleChangeDailyTarget = (target: number) => {
@@ -79,6 +81,8 @@ export function StatsHubView({
     setChallengeSettings(next);
     saveChallengeSettings(next);
   };
+
+  const dayLabelsShort = getDayLabelsShort(lang);
 
   // حساب الإحصائيات الأسبوعية الحقيقية للروتين والماء والتمارين والتركيز خلال آخر 7 أيام
   const weeklyStats = useMemo(() => {
@@ -103,7 +107,7 @@ export function StatsHubView({
       const key = toDateKey(d);
       sevenDayKeys.add(key);
       const dow = d.getDay();
-      const label = DAY_LABELS_SHORT[dow];
+      const label = dayLabelsShort[dow];
       weekLabels.push(label);
 
       // 1. الروتين
@@ -171,7 +175,7 @@ export function StatsHubView({
       totalFocusMinutes,
       routineStreak,
     };
-  }, [logs, routines, workoutLogs, focusSessions, dailyWaterGoal]);
+  }, [logs, routines, workoutLogs, focusSessions, dailyWaterGoal, dayLabelsShort]);
 
   // تفصيل الالتزام الحقيقي حسب التصنيف خلال آخر 7 أيام
   const categoryBreakdown = useMemo(() => {
@@ -205,7 +209,7 @@ export function StatsHubView({
         const meta = resolveCategoryMeta(catKey, categories);
         return {
           key: catKey,
-          name: getCategoryLabel(catKey, gender, categories),
+          name: getCategoryLabel(catKey, gender, categories, lang),
           value: scheduled > 0 ? done / scheduled : 0,
           done,
           scheduled,
@@ -213,7 +217,7 @@ export function StatsHubView({
         };
       })
       .filter((item) => item.scheduled > 0);
-  }, [routines, logs, gender, categories]);
+  }, [routines, logs, gender, categories, lang]);
 
   const sevenDayChallenge = adhkarStats.challenges.find((c) => c.id === 'streak_7');
   const todayTargetPct = Math.min(
@@ -226,10 +230,13 @@ export function StatsHubView({
     <div className="space-y-6 max-w-3xl mx-auto pb-16">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          الإحصائيات والأوسمة 📊
+          {tr('الإحصائيات والأوسمة 📊', 'Stats & Badges 📊')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          متابعة دقيقة لسلسلة أيامك المتتالية، تحديات الأذكار والتسبيح، والأوسمة المنجزة.
+          {tr(
+            'متابعة دقيقة لسلسلة أيامك المتتالية، تحديات الأذكار والتسبيح، والأوسمة المنجزة.',
+            'Track your consecutive streaks, adhkar & tasbeeh challenges, and earned badges.'
+          )}
         </p>
       </div>
 
@@ -240,7 +247,9 @@ export function StatsHubView({
           <p className="font-mono text-2xl font-bold text-[#EF5350] tabular-nums">
             {weeklyStats.routineStreak}
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">سلسلة أيام الروتين</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+            {tr('سلسلة أيام الروتين', 'Routine Day Streak')}
+          </p>
         </div>
 
         <div className="rounded-3xl bg-[#66BB6A]/10 border border-[#66BB6A]/20 p-5 space-y-2">
@@ -249,7 +258,10 @@ export function StatsHubView({
             {weeklyStats.commitmentPct}%
           </p>
           <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-            التزام الأسبوع ({weeklyStats.totalDone}/{weeklyStats.totalScheduled})
+            {tr(
+              `التزام الأسبوع (${weeklyStats.totalDone}/${weeklyStats.totalScheduled})`,
+              `Weekly Consistency (${weeklyStats.totalDone}/${weeklyStats.totalScheduled})`
+            )}
           </p>
         </div>
 
@@ -258,7 +270,9 @@ export function StatsHubView({
           <p className="font-mono text-2xl font-bold text-[#03A9F4] tabular-nums">
             {weeklyStats.avgWater}
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">متوسط الماء/يوم</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+            {tr('متوسط الماء/يوم', 'Avg Water / Day')}
+          </p>
         </div>
 
         <div className="rounded-3xl bg-[#9F7AEA]/10 border border-[#9F7AEA]/20 p-5 space-y-2">
@@ -266,13 +280,18 @@ export function StatsHubView({
           <p className="font-mono text-2xl font-bold text-[#9F7AEA] tabular-nums">
             {adhkarStats.unlockedCount} / {adhkarStats.challenges.length}
           </p>
-          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">أوسمة الذكر ({adhkarStats.currentStreak}ي)</p>
+          <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+            {tr(
+              `أوسمة الذكر (${adhkarStats.currentStreak}ي)`,
+              `Dhikr Badges (${adhkarStats.currentStreak}d)`
+            )}
+          </p>
         </div>
       </div>
 
       {/* 7-Day Adhkar & Tasbeeh Challenge Spotlight */}
       <section
-        aria-label="تحدي الـ 7 أيام للأذكار والتسبيح"
+        aria-label={tr('تحدي الـ 7 أيام للأذكار والتسبيح', '7-Day Adhkar & Tasbeeh Challenge')}
         className="rounded-3xl bg-white dark:bg-[#171B20] border border-teal-500/35 p-6 space-y-5 shadow-xs"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EEF0F3] dark:border-[#242A33]">
@@ -283,17 +302,20 @@ export function StatsHubView({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  تحدي الـ 7 أيام للأذكار والتسبيح
+                  {tr('تحدي الـ 7 أيام للأذكار والتسبيح', '7-Day Adhkar & Tasbeeh Challenge')}
                 </h2>
                 {sevenDayChallenge?.unlocked && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-300 border border-amber-500/30">
                     <Trophy className="w-3 h-3" />
-                    <span>مكتمل — وسام حافظ الذكر</span>
+                    <span>{tr('مكتمل — وسام حافظ الذكر', 'Completed — Dhikr Keeper Badge')}</span>
                   </span>
                 )}
               </div>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
-                أنجز هدفك اليومي من التسبيح والأذكار لمدة 7 أيام لنيل وسام الإنجاز الأسبوعي.
+                {tr(
+                  'أنجز هدفك اليومي من التسبيح والأذكار لمدة 7 أيام لنيل وسام الإنجاز الأسبوعي.',
+                  'Complete your daily tasbeeh and adhkar goal for 7 days to earn the weekly achievement badge.'
+                )}
               </p>
             </div>
           </div>
@@ -304,7 +326,7 @@ export function StatsHubView({
               onClick={onOpenAdhkar}
               className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
             >
-              ابدأ التسبيح الآن
+              {tr('ابدأ التسبيح الآن', 'Start Tasbeeh Now')}
             </button>
           )}
         </div>
@@ -314,7 +336,7 @@ export function StatsHubView({
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-[#181D24] dark:text-[#F1F4F8]">
               <Target className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>هدف اليوم:</span>
+              <span>{tr('هدف اليوم:', "Today's Goal:")}</span>
               <span className="font-mono text-teal-600 dark:text-teal-400 tabular-nums">
                 {adhkarStats.todayTotal} / {adhkarStats.dailyTarget}
               </span>
@@ -323,13 +345,15 @@ export function StatsHubView({
               </span>
             </div>
             <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-              الإجمالي التراكمي المحفوظ: <strong className="font-mono">{adhkarStats.allTimeTotal}</strong> تسبيحة
+              {tr('الإجمالي التراكمي المحفوظ:', 'Saved lifetime total:')}{' '}
+              <strong className="font-mono">{adhkarStats.allTimeTotal}</strong>{' '}
+              {tr('تسبيحة', 'tasbeeh')}
             </p>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] ml-1">
-              الهدف اليومي:
+            <span className={`text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] ${isEn ? 'mr-1' : 'ml-1'}`}>
+              {tr('الهدف اليومي:', 'Daily Goal:')}
             </span>
             {DAILY_TARGET_PRESETS.map((preset) => {
               const active = adhkarStats.dailyTarget === preset;
@@ -387,10 +411,13 @@ export function StatsHubView({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              تقدم تحدي الـ 7 أيام
+              {tr('تقدم تحدي الـ 7 أيام', '7-Day Challenge Progress')}
             </span>
             <span className="font-mono font-bold text-teal-600 dark:text-teal-400 tabular-nums">
-              {adhkarStats.sevenDayCompletedCount} / 7 أيام مكتملة
+              {tr(
+                `${adhkarStats.sevenDayCompletedCount} / 7 أيام مكتملة`,
+                `${adhkarStats.sevenDayCompletedCount} / 7 days completed`
+              )}
             </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF0F3] dark:bg-[#232931]">
@@ -406,14 +433,17 @@ export function StatsHubView({
 
       {/* Earned Badges & Challenges Cabinet */}
       <section
-        aria-label="الأوسمة وتحديات الأذكار"
+        aria-label={tr('الأوسمة وتحديات الأذكار', 'Badges & Adhkar Challenges')}
         className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-500" />
             <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              أوسمة وتحديات الأذكار ({adhkarStats.unlockedCount} / {adhkarStats.challenges.length})
+              {tr(
+                `أوسمة وتحديات الأذكار (${adhkarStats.unlockedCount} / ${adhkarStats.challenges.length})`,
+                `Badges & Adhkar Challenges (${adhkarStats.unlockedCount} / ${adhkarStats.challenges.length})`
+              )}
             </h2>
           </div>
         </div>
@@ -456,12 +486,12 @@ export function StatsHubView({
                   {challenge.unlocked ? (
                     <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                       <Award className="w-3 h-3" />
-                      <span>مكتمل</span>
+                      <span>{tr('مكتمل', 'Unlocked')}</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-xl bg-black/5 dark:bg-white/10 px-2 py-1 text-[10px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] shrink-0">
                       <Lock className="w-3 h-3" />
-                      <span>قيد التقدم</span>
+                      <span>{tr('قيد التقدم', 'In Progress')}</span>
                     </span>
                   )}
                 </div>
@@ -489,7 +519,8 @@ export function StatsHubView({
                   </div>
                   {challenge.unlocked && challenge.unlockedDate && (
                     <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
-                      تم نيل الوسام بتاريخ <span className="font-mono">{challenge.unlockedDate}</span>
+                      {tr('تم نيل الوسام بتاريخ', 'Earned on')}{' '}
+                      <span className="font-mono">{challenge.unlockedDate}</span>
                     </p>
                   )}
                 </div>
@@ -503,10 +534,10 @@ export function StatsHubView({
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-            التقدم الأسبوعي للروتين والمهام
+            {tr('التقدم الأسبوعي للروتين والمهام', 'Weekly Routine & Task Progress')}
           </h2>
           <span className="font-mono text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-            {weeklyStats.totalDone} / {weeklyStats.totalScheduled} مهمة
+            {weeklyStats.totalDone} / {weeklyStats.totalScheduled} {tr('مهمة', 'tasks')}
           </span>
         </div>
         <div className="grid grid-cols-7 gap-2 pt-4 items-end h-40">
@@ -537,11 +568,11 @@ export function StatsHubView({
             <div className="flex items-center gap-2">
               <Droplets className="h-5 w-5 text-[#2F79B8] dark:text-[#8BC2F0]" />
               <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                أكواب الماء خلال الأسبوع
+                {tr('أكواب الماء خلال الأسبوع', 'Water Cups This Week')}
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold text-[#2F79B8] dark:text-[#8BC2F0] tabular-nums">
-              {weeklyStats.waterSum} كوب
+              {weeklyStats.waterSum} {tr('كوب', 'cups')}
             </span>
           </div>
           <div className="grid grid-cols-7 gap-2 pt-2 items-end h-36">
@@ -570,11 +601,12 @@ export function StatsHubView({
             <div className="flex items-center gap-2">
               <Dumbbell className="h-5 w-5 text-[#3B8A5E] dark:text-[#8AD4AA]" />
               <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                التمارين والسعرات الأسبوعية
+                {tr('التمارين والسعرات الأسبوعية', 'Weekly Workouts & Calories')}
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold text-[#3B8A5E] dark:text-[#8AD4AA] tabular-nums">
-              {weeklyStats.totalWorkouts} تمرين · {weeklyStats.totalCalories} سعرة
+              {weeklyStats.totalWorkouts} {tr('تمرين', 'workouts')} · {weeklyStats.totalCalories}{' '}
+              {tr('سعرة', 'kcal')}
             </span>
           </div>
           <div className="grid grid-cols-7 gap-2 pt-2 items-end h-36">
@@ -601,10 +633,15 @@ export function StatsHubView({
           <div className="pt-2 border-t border-[#EEF0F3] dark:border-[#242A33] flex items-center justify-between text-xs text-[#5B6472] dark:text-[#9BA4B2]">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-[#C26D1F] dark:text-[#F0B478]" />
-              <span>دقائق التركيز (بومودورو) هذا الأسبوع:</span>
+              <span>
+                {tr(
+                  'دقائق التركيز (بومودورو) هذا الأسبوع:',
+                  'Focus minutes (Pomodoro) this week:'
+                )}
+              </span>
             </span>
             <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
-              {weeklyStats.totalFocusMinutes} دقيقة
+              {weeklyStats.totalFocusMinutes} {tr('دقيقة', 'min')}
             </strong>
           </div>
         </div>
@@ -613,11 +650,14 @@ export function StatsHubView({
       {/* Category Breakdown */}
       <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-5">
         <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-          الالتزام الأسبوعي حسب الفئة
+          {tr('الالتزام الأسبوعي حسب الفئة', 'Weekly Consistency by Category')}
         </h2>
         {categoryBreakdown.length === 0 ? (
           <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            فعّل مهامك اليومية لعرض نسب الالتزام لكل فئة.
+            {tr(
+              'فعّل مهامك اليومية لعرض نسب الالتزام لكل فئة.',
+              'Enable your daily routines to view consistency per category.'
+            )}
           </p>
         ) : (
           <div className="space-y-4">

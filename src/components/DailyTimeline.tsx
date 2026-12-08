@@ -8,7 +8,15 @@ import {
   Play,
   Plus,
 } from 'lucide-react';
-import { formatDurationArabic, getCategoryLabel, resolveCategoryMeta } from '../data/defaults';
+import {
+  formatDurationArabic,
+  getCategoryLabel,
+  getLocalizedRoutineNotes,
+  getLocalizedRoutineStepLabel,
+  getLocalizedRoutineTitle,
+  resolveCategoryMeta,
+} from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import { CategoryConfig, Gender, RoutineItem } from '../types/routine';
 
 interface DailyTimelineProps {
@@ -40,7 +48,8 @@ function formatClock24(date: Date): string {
 function calculateRoutineUrgency(
   routine: RoutineItem,
   nowMinutes: number,
-  isViewingToday: boolean
+  isViewingToday: boolean,
+  isEn: boolean
 ) {
   if (!isViewingToday) {
     return { level: 'normal', intensity: 0, tintStyle: {}, badgeText: undefined };
@@ -60,7 +69,7 @@ function calculateRoutineUrgency(
         backgroundColor: `rgba(239, 68, 68, ${0.06 + intensity * 0.14})`,
         borderColor: `rgba(239, 68, 68, ${0.3 + intensity * 0.35})`,
       },
-      badgeText: `متأخر (${overdueMins}د)`,
+      badgeText: isEn ? `Overdue (${overdueMins}m)` : `متأخر (${overdueMins}د)`,
     };
   }
 
@@ -74,7 +83,7 @@ function calculateRoutineUrgency(
         backgroundColor: `rgba(245, 158, 11, ${0.06 + intensity * 0.14})`,
         borderColor: `rgba(245, 158, 11, ${0.25 + intensity * 0.3})`,
       },
-      badgeText: 'جاري وقته الآن',
+      badgeText: isEn ? 'Active now' : 'جاري وقته الآن',
     };
   }
 
@@ -89,7 +98,14 @@ function calculateRoutineUrgency(
         backgroundColor: `rgba(13, 148, 136, ${0.03 + intensity * 0.12})`,
         borderColor: `rgba(13, 148, 136, ${0.18 + intensity * 0.28})`,
       },
-      badgeText: minsUntilStart === 0 ? 'يبدأ الآن' : `يبدأ خلال ${minsUntilStart}د`,
+      badgeText:
+        minsUntilStart === 0
+          ? isEn
+            ? 'Starting now'
+            : 'يبدأ الآن'
+          : isEn
+            ? `In ${minsUntilStart}m`
+            : `يبدأ خلال ${minsUntilStart}د`,
     };
   }
 
@@ -109,6 +125,7 @@ export function DailyTimeline({
   onEditRoutine,
   onOpenNewRoutine,
 }: DailyTimelineProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [now, setNow] = useState<Date>(() => new Date());
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -137,7 +154,7 @@ export function DailyTimeline({
     return sorted.map((item) => {
       const itemMin = timeToMinutes(item.scheduledTime);
       const isCompleted = doneSet.has(item.id);
-      const urgency = calculateRoutineUrgency(item, nowMinutes, isViewingToday);
+      const urgency = calculateRoutineUrgency(item, nowMinutes, isViewingToday, isEn);
       return {
         item,
         isCompleted,
@@ -146,7 +163,7 @@ export function DailyTimeline({
         urgency,
       };
     });
-  }, [routines, completedRoutineIds, isViewingToday, nowMinutes]);
+  }, [routines, completedRoutineIds, isViewingToday, nowMinutes, isEn]);
 
   const urgentEntries = useMemo(() => {
     if (!isViewingToday) return [];
@@ -171,7 +188,7 @@ export function DailyTimeline({
     return (
       <div className="py-12 text-center">
         <p className="text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          لا توجد مهام مجدولة في هذا التصنيف لهذا اليوم.
+          {tr('لا توجد مهام مجدولة في هذا التصنيف لهذا اليوم.', 'No scheduled routines in this category for today.')}
         </p>
         <button
           type="button"
@@ -179,7 +196,7 @@ export function DailyTimeline({
           className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2 text-sm font-medium text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
         >
           <Plus className="h-4 w-4" />
-          <span>إضافة مهمة</span>
+          <span>{tr('إضافة مهمة', 'Add Routine')}</span>
         </button>
       </div>
     );
@@ -188,9 +205,9 @@ export function DailyTimeline({
   const renderNowIndicator = () => (
     <div
       className="flex items-center gap-3 py-2.5 my-1"
-      aria-label={`الوقت الحالي ${nowText}`}
+      aria-label={isEn ? `Current time ${nowText}` : `الوقت الحالي ${nowText}`}
     >
-      <div className="w-14 shrink-0 text-left">
+      <div className={`w-14 shrink-0 ${isEn ? 'text-right' : 'text-left'}`}>
         <span
           dir="ltr"
           className="inline-block rounded-md bg-[#DC2626] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-white"
@@ -204,7 +221,7 @@ export function DailyTimeline({
       <div className="flex flex-1 items-center gap-2">
         <div className="h-[2px] flex-1 rounded-full bg-[#DC2626]/55" />
         <span className="text-[11px] font-semibold text-[#DC2626] dark:text-[#F87171] whitespace-nowrap">
-          الآن
+          {tr('الآن', 'Now')}
         </span>
       </div>
     </div>
@@ -215,7 +232,7 @@ export function DailyTimeline({
       {/* In-App Notification Center / Urgent Routines Banner */}
       {isViewingToday && urgentEntries.length > 0 && (
         <aside
-          aria-label="تنبيهات الروتين الفورية"
+          aria-label={tr('تنبيهات الروتين الفورية', 'Live routine alerts')}
           className="rounded-2xl border border-amber-500/35 bg-amber-500/10 dark:bg-amber-500/12 p-3.5 sm:p-4 shadow-xs space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
@@ -225,10 +242,15 @@ export function DailyTimeline({
               </span>
               <div>
                 <h2 className="font-display text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  تنبيهات الروتين الفورية ({urgentEntries.length})
+                  {isEn
+                    ? `Live Routine Alerts (${urgentEntries.length})`
+                    : `تنبيهات الروتين الفورية (${urgentEntries.length})`}
                 </h2>
                 <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-                  مهام غير مكتملة تقترب من وقت انتهائها أو تجاوزت الموعد المحدد.
+                  {tr(
+                    'مهام غير مكتملة تقترب من وقت انتهائها أو تجاوزت الموعد المحدد.',
+                    'Incomplete routines nearing their end time or overdue.'
+                  )}
                 </p>
               </div>
             </div>
@@ -243,7 +265,7 @@ export function DailyTimeline({
                     : 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30'
                 }`}
               >
-                <span>{item.title}</span>
+                <span>{getLocalizedRoutineTitle(item, lang)}</span>
                 <span className="font-mono text-[10px] opacity-85">({urgency.badgeText})</span>
               </span>
             ))}
@@ -259,6 +281,8 @@ export function DailyTimeline({
           const isExpanded = expandedId === item.id;
           const doneSteps = completedStepIds[item.id] ?? [];
           const catMeta = resolveCategoryMeta(item.category, categories);
+          const itemTitle = getLocalizedRoutineTitle(item, lang);
+          const itemNotes = getLocalizedRoutineNotes(item, lang);
 
           return (
             <Fragment key={item.id}>
@@ -266,7 +290,7 @@ export function DailyTimeline({
 
               <div className="flex items-stretch gap-3">
                 {/* Time Column */}
-                <div className="w-14 shrink-0 pt-3 text-left">
+                <div className={`w-14 shrink-0 pt-3 ${isEn ? 'text-right' : 'text-left'}`}>
                   <p
                     dir="ltr"
                     className={`font-mono text-xs font-semibold tabular-nums leading-tight ${
@@ -280,7 +304,7 @@ export function DailyTimeline({
                     {item.scheduledTime}
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#7A8494] dark:text-[#7E8796]">
-                    {formatDurationArabic(item.durationMinutes)}
+                    {formatDurationArabic(item.durationMinutes, lang)}
                   </p>
                 </div>
 
@@ -297,8 +321,12 @@ export function DailyTimeline({
                     onClick={() => onToggleRoutine(item.id)}
                     aria-label={
                       isCompleted
-                        ? `إلغاء إكمال ${item.title}`
-                        : `تحديد ${item.title} كمكتملة`
+                        ? isEn
+                          ? `Mark ${itemTitle} incomplete`
+                          : `إلغاء إكمال ${itemTitle}`
+                        : isEn
+                          ? `Mark ${itemTitle} complete`
+                          : `تحديد ${itemTitle} كمكتملة`
                     }
                     aria-pressed={isCompleted}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#6B2D5C]"
@@ -350,7 +378,7 @@ export function DailyTimeline({
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
                         aria-expanded={isExpanded}
-                        className="flex-1 min-w-0 py-1 text-right focus-visible:outline-2 focus-visible:outline-[#6B2D5C] rounded-lg"
+                        className={`flex-1 min-w-0 py-1 ${isEn ? 'text-left' : 'text-right'} focus-visible:outline-2 focus-visible:outline-[#6B2D5C] rounded-lg`}
                       >
                         <p
                           className={`text-[15px] leading-snug transition-colors ${
@@ -361,11 +389,11 @@ export function DailyTimeline({
                               : 'text-[#181D24] dark:text-[#F1F4F8]'
                           }`}
                         >
-                          {item.title}
+                          {itemTitle}
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
                           <span className={`font-medium ${catMeta.textClass}`}>
-                            {getCategoryLabel(item.category, gender, categories)}
+                            {getCategoryLabel(item.category, gender, categories, lang)}
                           </span>
                           {urgency.badgeText && !isCompleted && (
                             <>
@@ -387,7 +415,7 @@ export function DailyTimeline({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-semibold text-[#6B2D5C] dark:text-[#DBA3CE]">
-                                جارية الآن
+                                {tr('جارية الآن', 'In Progress')}
                               </span>
                             </>
                           )}
@@ -395,7 +423,7 @@ export function DailyTimeline({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
-                                {doneSteps.length}/{item.steps.length} خطوات
+                                {doneSteps.length}/{item.steps.length} {tr('خطوات', 'steps')}
                               </span>
                             </>
                           )}
@@ -407,8 +435,8 @@ export function DailyTimeline({
                         <button
                           type="button"
                           onClick={() => onStartTimer(item)}
-                          aria-label={`بدء مؤقت ${item.title}`}
-                          title="بدء مؤقت المهمة"
+                          aria-label={isEn ? `Start timer for ${itemTitle}` : `بدء مؤقت ${itemTitle}`}
+                          title={tr('بدء مؤقت المهمة', 'Start task timer')}
                           className="flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl text-[#7A8494] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                         >
                           <Play className="h-4 w-4" />
@@ -417,8 +445,8 @@ export function DailyTimeline({
                         <button
                           type="button"
                           onClick={() => onEditRoutine(item)}
-                          aria-label={`تعديل ${item.title}`}
-                          title="تعديل المهمة"
+                          aria-label={isEn ? `Edit ${itemTitle}` : `تعديل ${itemTitle}`}
+                          title={tr('تعديل المهمة', 'Edit Routine')}
                           className="hidden sm:flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl text-[#7A8494] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                         >
                           <Pencil className="h-4 w-4" />
@@ -427,7 +455,7 @@ export function DailyTimeline({
                         <button
                           type="button"
                           onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                          aria-label={isExpanded ? 'إخفاء الخطوات' : 'عرض الخطوات'}
+                          aria-label={isExpanded ? tr('إخفاء الخطوات', 'Hide steps') : tr('عرض الخطوات', 'Show steps')}
                           className="flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl text-[#7A8494] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                         >
                           {isExpanded ? (
@@ -442,8 +470,12 @@ export function DailyTimeline({
                           onClick={() => onToggleRoutine(item.id)}
                           aria-label={
                             isCompleted
-                              ? `إلغاء إنجاز ${item.title}`
-                              : `إنجاز ${item.title}`
+                              ? isEn
+                                ? `Undo ${itemTitle}`
+                                : `إلغاء إنجاز ${itemTitle}`
+                              : isEn
+                                ? `Complete ${itemTitle}`
+                                : `إنجاز ${itemTitle}`
                           }
                           aria-pressed={isCompleted}
                           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-[#6B2D5C]"
@@ -471,12 +503,18 @@ export function DailyTimeline({
                           <ul className="space-y-1">
                             {item.steps.map((step) => {
                               const checked = doneSteps.includes(step.id);
+                              const stepLabel = getLocalizedRoutineStepLabel(
+                                item.id,
+                                step.id,
+                                step.label,
+                                lang
+                              );
                               return (
                                 <li key={step.id}>
                                   <button
                                     type="button"
                                     onClick={() => onToggleStep(item.id, step.id)}
-                                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-2 py-1 text-right hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                                    className={`flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-2 py-1 ${isEn ? 'text-left' : 'text-right'} hover:bg-black/5 dark:hover:bg-white/5 transition-colors`}
                                   >
                                     <span
                                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
@@ -496,7 +534,7 @@ export function DailyTimeline({
                                           : 'text-[#374151] dark:text-[#D1D8E2]'
                                       }`}
                                     >
-                                      {step.label}
+                                      {stepLabel}
                                     </span>
                                   </button>
                                 </li>
@@ -504,9 +542,9 @@ export function DailyTimeline({
                             })}
                           </ul>
                         )}
-                        {item.notes && (
+                        {itemNotes && (
                           <p className="text-xs leading-relaxed text-[#5B6472] dark:text-[#9BA4B2]">
-                            {item.notes}
+                            {itemNotes}
                           </p>
                         )}
                         <div className="pt-1 sm:hidden">
@@ -515,7 +553,7 @@ export function DailyTimeline({
                             onClick={() => onEditRoutine(item)}
                             className="min-h-[38px] text-xs font-medium text-[#6B2D5C] dark:text-[#DBA3CE] underline underline-offset-4"
                           >
-                            تعديل المهمة
+                            {tr('تعديل المهمة', 'Edit Routine')}
                           </button>
                         </div>
                       </div>

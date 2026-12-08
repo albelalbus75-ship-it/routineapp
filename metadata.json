@@ -1,5 +1,10 @@
 {
   "name": "يومي — نظامك وروتينك اليومي المتكامل",
   "description": "تطبيق روتيني يومي متكامل لتنظيم العبادات، الأذكار، العناية، اللياقة، والعمل بتقنية بومودورو.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

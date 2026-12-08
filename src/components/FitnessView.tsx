@@ -23,12 +23,18 @@ import { toDateKey } from '../data/defaults';
 import {
   DIFFICULTY_META,
   filterExercises,
+  getDifficultyLabel,
+  getLocalizedDayPlanFocus,
+  getLocalizedExercise,
+  getMuscleGroupLabel,
+  getWorkoutLibraryMeta,
   librariesFor,
   MUSCLE_GROUP_META,
   WEEKLY_WORKOUT_PLANS,
   WORKOUT_LIBRARY_META,
 } from '../data/fitnessData';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   Difficulty,
   FitnessExercise,
@@ -56,6 +62,7 @@ export function FitnessView({
   onLogWorkout,
   onDeleteWorkoutLog,
 }: FitnessViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [subTab, setSubTab] = useState<FitnessSubTab>('plan');
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() => new Date().getDay());
   const [selectedLibrary, setSelectedLibrary] = useState<WorkoutLibrary | null>(null);
@@ -63,6 +70,10 @@ export function FitnessView({
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'ALL'>('ALL');
   const [activeExercise, setActiveExercise] = useState<FitnessExercise | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const dayNamesEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const getDayDisplayName = (dayIndex: number, arFallback: string) =>
+    isEn ? dayNamesEn[dayIndex] ?? arFallback : arFallback;
 
   const todayKey = toDateKey(new Date());
   const weeklyPlan = WEEKLY_WORKOUT_PLANS[gender];
@@ -93,9 +104,14 @@ export function FitnessView({
   );
 
   const handleCompleteExercise = (exercise: FitnessExercise, elapsedSec?: number) => {
+    const localized = getLocalizedExercise(exercise, lang);
     onLogWorkout(exercise, elapsedSec);
     setActiveExercise(null);
-    setToastMsg(`أحسنت${gender === 'female' ? 'ِ' : ''}! تم تسجيل "${exercise.name}" (+${exercise.calories} سعرة)`);
+    setToastMsg(
+      isEn
+        ? `Well done! Logged "${localized.name}" (+${exercise.calories} kcal)`
+        : `أحسنت${gender === 'female' ? 'ِ' : ''}! تم تسجيل "${exercise.name}" (+${exercise.calories} سعرة)`
+    );
     window.setTimeout(() => setToastMsg(null), 3500);
   };
 
@@ -135,21 +151,21 @@ export function FitnessView({
             <span className="block font-mono text-xl font-bold tabular-nums">
               {todayLogs.length}
             </span>
-            <span className="text-[11px] text-white/90">تمارين اليوم</span>
+            <span className="text-[11px] text-white/90">{tr('تمارين اليوم', "Today's workouts")}</span>
           </div>
           <div className="text-center border-x border-white/20 px-2">
             <Flame className="h-4 w-4 mx-auto mb-1 text-orange-200" />
             <span className="block font-mono text-xl font-bold tabular-nums">
               {todayCalories}
             </span>
-            <span className="text-[11px] text-white/90">سعرة محروقة</span>
+            <span className="text-[11px] text-white/90">{tr('سعرة محروقة', 'Calories burned')}</span>
           </div>
           <div className="text-center">
             <Clock className="h-4 w-4 mx-auto mb-1 text-sky-100" />
             <span className="block font-mono text-xl font-bold tabular-nums">
               {todayMinutes}
             </span>
-            <span className="text-[11px] text-white/90">دقيقة نشاط</span>
+            <span className="text-[11px] text-white/90">{tr('دقيقة نشاط', 'Active mins')}</span>
           </div>
         </div>
       </section>
@@ -158,9 +174,9 @@ export function FitnessView({
       <div className="inline-flex w-full sm:w-auto items-center gap-1.5 rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-1.5 shadow-xs">
         {(
           [
-            { id: 'plan', label: 'الخطة الأسبوعية', icon: Calendar },
-            { id: 'library', label: 'مكتبة التمارين المتخصصة', icon: Dumbbell },
-            { id: 'logs', label: `سجل التمارين (${workoutLogs.length})`, icon: Trophy },
+            { id: 'plan', label: tr('الخطة الأسبوعية', 'Weekly Plan'), icon: Calendar },
+            { id: 'library', label: tr('مكتبة التمارين المتخصصة', 'Workout Library'), icon: Dumbbell },
+            { id: 'logs', label: isEn ? `Workout Log (${workoutLogs.length})` : `سجل التمارين (${workoutLogs.length})`, icon: Trophy },
           ] as const
         ).map((tab) => {
           const active = subTab === tab.id;
@@ -204,13 +220,19 @@ export function FitnessView({
                   }`}
                   style={isSelected ? { backgroundColor: genderTheme.primaryColor } : undefined}
                 >
-                  <span className="text-[11px] sm:text-xs font-bold">{day.dayName}</span>
+                  <span className="text-[11px] sm:text-xs font-bold">
+                    {isEn ? getDayDisplayName(day.dayIndex, day.dayName).slice(0, 3) : day.dayName}
+                  </span>
                   <span
                     className={`mt-1 text-[10px] ${
                       isSelected ? 'text-white/90' : 'text-[#5B6472] dark:text-[#9BA4B2]'
                     }`}
                   >
-                    {day.restDay ? 'راحة' : `${day.exercises.length} تمارين`}
+                    {day.restDay
+                      ? tr('راحة', 'Rest')
+                      : isEn
+                        ? `${day.exercises.length} ex`
+                        : `${day.exercises.length} تمارين`}
                   </span>
                   {isToday && (
                     <span
@@ -233,10 +255,12 @@ export function FitnessView({
                   className="text-xs font-bold"
                   style={{ color: genderTheme.primaryColor }}
                 >
-                  خطة يوم {selectedDayPlan.dayName}
+                  {isEn
+                    ? `${getDayDisplayName(selectedDayPlan.dayIndex, selectedDayPlan.dayName)} Plan`
+                    : `خطة يوم ${selectedDayPlan.dayName}`}
                 </span>
                 <h2 className="font-display text-xl font-bold text-[#181D24] dark:text-[#F1F4F8] mt-0.5">
-                  {selectedDayPlan.focus}
+                  {getLocalizedDayPlanFocus(gender, selectedDayPlan.dayIndex, selectedDayPlan.focus, lang)}
                 </h2>
               </div>
               {!selectedDayPlan.restDay && (
@@ -246,14 +270,14 @@ export function FitnessView({
                     <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8]">
                       {selectedDayPlan.totalCalories}
                     </strong>{' '}
-                    سعرة
+                    {tr('سعرة', 'kcal')}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="h-4 w-4" style={{ color: genderTheme.primaryColor }} />
                     <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8]">
                       ~{selectedDayPlan.estimatedMinutes}
                     </strong>{' '}
-                    دقيقة
+                    {tr('دقيقة', 'min')}
                   </span>
                 </div>
               )}
@@ -263,10 +287,13 @@ export function FitnessView({
               <div className="py-6 text-center space-y-3">
                 <span className="text-4xl block">🌿</span>
                 <h3 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                  يوم استشفاء وراحة عضلية
+                  {tr('يوم استشفاء وراحة عضلية', 'Muscle Recovery & Rest Day')}
                 </h3>
                 <p className="text-xs sm:text-sm text-[#5B6472] dark:text-[#9BA4B2] max-w-md mx-auto">
-                  الراحة جزء أساسي من التقدم الرياضي. يمكنك ممارسة إطالة خفيفة أو الاسترخاء لتجديد النشاط.
+                  {tr(
+                    'الراحة جزء أساسي من التقدم الرياضي. يمكنك ممارسة إطالة خفيفة أو الاسترخاء لتجديد النشاط.',
+                    'Rest is essential for fitness progress. Enjoy gentle stretching or relaxation to recharge.'
+                  )}
                 </p>
               </div>
             )}
@@ -293,7 +320,7 @@ export function FitnessView({
           {/* Specialized Libraries Bar */}
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-5 space-y-3">
             <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              📚 مكتبات الرياضة المتخصصة
+              {tr('📚 مكتبات الرياضة المتخصصة', '📚 Specialized Workout Libraries')}
             </h3>
             <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
               <button
@@ -306,10 +333,12 @@ export function FitnessView({
                 }`}
                 style={selectedLibrary === null ? { backgroundColor: genderTheme.primaryColor } : undefined}
               >
-                <span>🌐 الكل ({availableLibraries.reduce((s, l) => s + l.exerciseCount, 0)})</span>
+                <span>
+                  {tr('🌐 الكل', '🌐 All')} ({availableLibraries.reduce((s, l) => s + l.exerciseCount, 0)})
+                </span>
               </button>
               {availableLibraries.map((info) => {
-                const meta = WORKOUT_LIBRARY_META[info.library];
+                const meta = getWorkoutLibraryMeta(info.library, lang);
                 const active = selectedLibrary === info.library;
                 return (
                   <button
@@ -349,7 +378,7 @@ export function FitnessView({
                     : undefined
                 }
               >
-                كل العضلات
+                {tr('كل العضلات', 'All Muscles')}
               </button>
               {(Object.keys(MUSCLE_GROUP_META) as MuscleGroup[]).map((group) => {
                 const meta = MUSCLE_GROUP_META[group];
@@ -367,15 +396,15 @@ export function FitnessView({
                     style={active ? { backgroundColor: genderTheme.secondaryColor } : undefined}
                   >
                     <span>{meta.emoji}</span>
-                    <span>{meta.label}</span>
+                    <span>{getMuscleGroupLabel(group, lang)}</span>
                   </button>
                 );
               })}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33]">
-              <span className="text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] ml-1">
-                المستوى:
+              <span className={`text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] ${isEn ? 'mr-1' : 'ml-1'}`}>
+                {tr('المستوى:', 'Level:')}
               </span>
               {(['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const).map((diff) => {
                 const active = difficultyFilter === diff;
@@ -391,7 +420,7 @@ export function FitnessView({
                     }`}
                     style={active ? { backgroundColor: genderTheme.primaryColor } : undefined}
                   >
-                    {diff === 'ALL' ? 'جميع المستويات' : DIFFICULTY_META[diff].label}
+                    {diff === 'ALL' ? tr('جميع المستويات', 'All Levels') : getDifficultyLabel(diff, lang)}
                   </button>
                 );
               })}
@@ -399,43 +428,46 @@ export function FitnessView({
           </div>
 
           {/* Selected Library Info Card */}
-          {selectedLibrary && (
-            <div
-              className="rounded-3xl p-4 sm:p-5 border flex items-center justify-between gap-4"
-              style={{
-                backgroundColor: `${genderTheme.primaryColor}10`,
-                borderColor: `${genderTheme.primaryColor}35`,
-              }}
-            >
-              <div className="flex items-center gap-4">
-                <WorkoutMotionIllustration
-                  library={selectedLibrary}
-                  color={genderTheme.primaryColor}
-                  size="banner"
-                />
-                <div>
-                  <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                    {WORKOUT_LIBRARY_META[selectedLibrary].label}
-                  </h3>
-                  <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
-                    {WORKOUT_LIBRARY_META[selectedLibrary].subtitle}
-                  </p>
-                </div>
-              </div>
-              <span
-                className="text-xs font-bold px-3.5 py-1.5 rounded-xl text-white shrink-0"
-                style={{ backgroundColor: genderTheme.primaryColor }}
+          {selectedLibrary && (() => {
+            const selectedLibMeta = getWorkoutLibraryMeta(selectedLibrary, lang);
+            return (
+              <div
+                className="rounded-3xl p-4 sm:p-5 border flex items-center justify-between gap-4"
+                style={{
+                  backgroundColor: `${genderTheme.primaryColor}10`,
+                  borderColor: `${genderTheme.primaryColor}35`,
+                }}
               >
-                {filteredExercises.length} تمرين متاح
-              </span>
-            </div>
-          )}
+                <div className="flex items-center gap-4">
+                  <WorkoutMotionIllustration
+                    library={selectedLibrary}
+                    color={genderTheme.primaryColor}
+                    size="banner"
+                  />
+                  <div>
+                    <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
+                      {selectedLibMeta.label}
+                    </h3>
+                    <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
+                      {selectedLibMeta.subtitle}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className="text-xs font-bold px-3.5 py-1.5 rounded-xl text-white shrink-0"
+                  style={{ backgroundColor: genderTheme.primaryColor }}
+                >
+                  {isEn ? `${filteredExercises.length} exercises` : `${filteredExercises.length} تمرين متاح`}
+                </span>
+              </div>
+            );
+          })()}
 
           {filteredExercises.length === 0 ? (
             <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-12 text-center space-y-3">
               <Sparkles className="h-8 w-8 mx-auto text-[#7E8796]" />
               <p className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                لا توجد تمارين مطابقة لهذه الفلاتر
+                {tr('لا توجد تمارين مطابقة لهذه الفلاتر', 'No exercises match these filters')}
               </p>
               <button
                 type="button"
@@ -447,7 +479,7 @@ export function FitnessView({
                 className="text-xs font-bold underline"
                 style={{ color: genderTheme.primaryColor }}
               >
-                إعادة ضبط الفلاتر
+                {tr('إعادة ضبط الفلاتر', 'Reset filters')}
               </button>
             </div>
           ) : (
@@ -473,11 +505,12 @@ export function FitnessView({
           <div className="flex items-center justify-between pb-3 border-b border-[#EEF0F3] dark:border-[#242A33]">
             <div>
               <h2 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                سجل التمارين المنجزة
+                {tr('سجل التمارين المنجزة', 'Completed Workouts Log')}
               </h2>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                إجمالي {workoutLogs.length} تمرين •{' '}
-                {workoutLogs.reduce((s, l) => s + l.calories, 0)} سعرة حرارية محروقة
+                {isEn
+                  ? `Total ${workoutLogs.length} workouts • ${workoutLogs.reduce((s, l) => s + l.calories, 0)} kcal burned`
+                  : `إجمالي ${workoutLogs.length} تمرين • ${workoutLogs.reduce((s, l) => s + l.calories, 0)} سعرة حرارية محروقة`}
               </p>
             </div>
           </div>
@@ -486,14 +519,14 @@ export function FitnessView({
             <div className="py-12 text-center space-y-2">
               <Trophy className="h-10 w-10 mx-auto text-[#CBD2DC] dark:text-[#38414E]" />
               <p className="text-sm font-medium text-[#5B6472] dark:text-[#9BA4B2]">
-                لم تسجل أي تمارين بعد — ابدأ أول تمرين الآن!
+                {tr('لم تسجل أي تمارين بعد — ابدأ أول تمرين الآن!', 'No workouts logged yet — start your first one now!')}
               </p>
             </div>
           ) : (
             <div className="space-y-3">
               {workoutLogs.map((log) => {
                 const groupMeta = MUSCLE_GROUP_META[log.muscleGroup];
-                const libMeta = WORKOUT_LIBRARY_META[log.library as WorkoutLibrary];
+                const libMeta = log.library ? getWorkoutLibraryMeta(log.library as WorkoutLibrary, lang) : null;
                 return (
                   <div
                     key={log.id}
@@ -519,18 +552,18 @@ export function FitnessView({
                         <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
                           {log.exerciseName}
                         </h3>
-                        <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] flex items-center gap-2 mt-0.5">
+                        <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] flex flex-wrap items-center gap-2 mt-0.5">
                           {libMeta && (
                             <>
                               <span>{libMeta.emoji} {libMeta.label}</span>
                               <span>•</span>
                             </>
                           )}
-                          <span>{groupMeta?.label}</span>
+                          <span>{getMuscleGroupLabel(log.muscleGroup, lang)}</span>
                           <span>•</span>
-                          <span className="font-mono">{log.calories} سعرة</span>
+                          <span className="font-mono">{log.calories} {tr('سعرة', 'kcal')}</span>
                           <span>•</span>
-                          <span className="font-mono">{Math.max(1, Math.round(log.durationSec / 60))} د</span>
+                          <span className="font-mono">{Math.max(1, Math.round(log.durationSec / 60))} {tr('د', 'm')}</span>
                           <span>•</span>
                           <span className="font-mono">{log.date}</span>
                         </p>
@@ -539,7 +572,7 @@ export function FitnessView({
                     <button
                       type="button"
                       onClick={() => onDeleteWorkoutLog(log.id)}
-                      aria-label="حذف السجل"
+                      aria-label={tr('حذف السجل', 'Delete log')}
                       className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -581,16 +614,24 @@ function ExerciseCard({
   onStart,
   onQuickComplete,
 }: ExerciseCardProps) {
+  const { lang, isEn, tr } = useLanguage();
+  const localized = getLocalizedExercise(exercise, lang);
   const muscle = MUSCLE_GROUP_META[exercise.muscleGroup];
   const diff = DIFFICULTY_META[exercise.difficulty];
-  const libMeta = WORKOUT_LIBRARY_META[exercise.library];
+  const libMeta = getWorkoutLibraryMeta(exercise.library, lang);
 
   const volumeLabel =
     exercise.sets > 0 && exercise.reps > 0
-      ? `${exercise.sets} مجموعات × ${exercise.reps} تكرار`
+      ? isEn
+        ? `${exercise.sets} sets × ${exercise.reps} reps`
+        : `${exercise.sets} مجموعات × ${exercise.reps} تكرار`
       : exercise.durationSec >= 60
-        ? `${Math.round(exercise.durationSec / 60)} دقائق${exercise.sets > 1 ? ` (${exercise.sets} جولات)` : ''}`
-        : `${exercise.durationSec} ثانية`;
+        ? isEn
+          ? `${Math.round(exercise.durationSec / 60)} min${exercise.sets > 1 ? ` (${exercise.sets} rounds)` : ''}`
+          : `${Math.round(exercise.durationSec / 60)} دقائق${exercise.sets > 1 ? ` (${exercise.sets} جولات)` : ''}`
+        : isEn
+          ? `${exercise.durationSec} sec`
+          : `${exercise.durationSec} ثانية`;
 
   return (
     <div className="flex flex-col justify-between rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] p-4 space-y-3.5 hover:shadow-md transition-all">
@@ -613,7 +654,7 @@ function ExerciseCard({
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold" style={{ color: muscle.colorHex }}>
-                  {muscle.label}
+                  {getMuscleGroupLabel(exercise.muscleGroup, lang)}
                 </span>
                 {libMeta && (
                   <span className="text-[10px] font-semibold text-[#5B6472] dark:text-[#9BA4B2]">
@@ -622,7 +663,7 @@ function ExerciseCard({
                 )}
               </div>
               <span className={`mt-0.5 inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${diff.badgeClass}`}>
-                {diff.label}
+                {getDifficultyLabel(exercise.difficulty, lang)}
               </span>
             </div>
           </div>
@@ -630,17 +671,17 @@ function ExerciseCard({
           {isCompletedToday && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
               <Check className="h-3 w-3" />
-              منجز
+              {tr('منجز', 'Done')}
             </span>
           )}
         </div>
 
         <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] leading-snug">
-          {exercise.name}
+          {localized.name}
         </h3>
 
         <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] line-clamp-2 leading-relaxed">
-          {exercise.instructions}
+          {localized.instructions}
         </p>
 
         <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
@@ -648,10 +689,10 @@ function ExerciseCard({
             {volumeLabel}
           </span>
           <span className="rounded-lg bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-2.5 py-1 font-mono">
-            🔥 {exercise.calories} سعرة
+            🔥 {exercise.calories} {tr('سعرة', 'kcal')}
           </span>
           <span className="rounded-lg bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] px-2.5 py-1">
-            {exercise.equipment}
+            {localized.equipment}
           </span>
         </div>
       </div>
@@ -664,12 +705,12 @@ function ExerciseCard({
           style={{ backgroundColor: primaryColor }}
         >
           <Play className="h-3.5 w-3.5 fill-current" />
-          <span>ابدأ التمرين بالمؤقت</span>
+          <span>{tr('ابدأ التمرين بالمؤقت', 'Start with Timer')}</span>
         </button>
         <button
           type="button"
           onClick={onQuickComplete}
-          title="تسجيل سريع كمكتمل"
+          title={tr('تسجيل سريع كمكتمل', 'Quick mark complete')}
           className="inline-flex items-center justify-center min-h-[38px] px-3 rounded-xl bg-white dark:bg-[#171B20] border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-black/5 transition-colors"
         >
           <Check className="h-4 w-4" />
@@ -687,45 +728,55 @@ type TimerPresetKey = 'POMODORO' | 'HIIT' | 'TABATA' | 'CUSTOM';
 
 interface TimerPresetConfig {
   label: string;
+  enLabel: string;
   emoji: string;
   workSec: number;
   restSec: number;
   rounds: number;
   description: string;
+  enDescription: string;
 }
 
 const TIMER_PRESETS: Record<TimerPresetKey, TimerPresetConfig> = {
   POMODORO: {
     label: 'بومودورو',
+    enLabel: 'Pomodoro',
     emoji: '🍅',
     workSec: 25 * 60,
     restSec: 5 * 60,
     rounds: 4,
     description: '25 دقيقة عمل + 5 راحة',
+    enDescription: '25m work + 5m rest',
   },
   HIIT: {
     label: 'HIIT',
+    enLabel: 'HIIT',
     emoji: '⚡',
     workSec: 40,
     restSec: 20,
     rounds: 8,
     description: '40 ثانية عمل + 20 راحة',
+    enDescription: '40s work + 20s rest',
   },
   TABATA: {
     label: 'تاباتا',
+    enLabel: 'Tabata',
     emoji: '💥',
     workSec: 20,
     restSec: 10,
     rounds: 8,
     description: '20 ثانية عمل + 10 راحة',
+    enDescription: '20s work + 10s rest',
   },
   CUSTOM: {
     label: 'مخصص',
+    enLabel: 'Custom',
     emoji: '⚙️',
     workSec: 45,
     restSec: 15,
     rounds: 5,
     description: 'إعدادات يدوية',
+    enDescription: 'Manual settings',
   },
 };
 
@@ -746,6 +797,8 @@ function WorkoutSessionModal({
   onComplete,
   onClose,
 }: WorkoutSessionModalProps) {
+  const { lang, isEn, tr } = useLanguage();
+  const localized = getLocalizedExercise(exercise, lang);
   const [presetKey, setPresetKey] = useState<TimerPresetKey>('HIIT');
   const [phase, setPhase] = useState<TimerPhase>('IDLE');
   const [remainingSec, setRemainingSec] = useState<number>(0);
@@ -763,11 +816,13 @@ function WorkoutSessionModal({
     if (presetKey === 'CUSTOM') {
       return {
         label: 'مخصص',
+        enLabel: 'Custom',
         emoji: '⚙️',
         workSec: customWork,
         restSec: customRest,
         rounds: customRounds,
         description: `${customWork}ث عمل + ${customRest}ث راحة`,
+        enDescription: `${customWork}s work + ${customRest}s rest`,
       };
     }
     return TIMER_PRESETS[presetKey];
@@ -911,7 +966,7 @@ function WorkoutSessionModal({
   const estimatedCalories = Math.max(exercise.calories, Math.round((elapsedTotalSec / 60) * (exercise.calories / 15)));
 
   const muscle = MUSCLE_GROUP_META[exercise.muscleGroup];
-  const libMeta = WORKOUT_LIBRARY_META[exercise.library];
+  const libMeta = getWorkoutLibraryMeta(exercise.library, lang);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4 overflow-y-auto">
@@ -930,15 +985,15 @@ function WorkoutSessionModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق"
-            className="absolute top-4 left-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+            aria-label={tr('إغلاق', 'Close')}
+            className={`absolute top-4 ${isEn ? 'right-4' : 'left-4'} flex h-8 w-8 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors`}
           >
             <X className="h-4 w-4" />
           </button>
           <span className="text-xs font-bold opacity-95">
-            {libMeta?.emoji} {libMeta?.label} • {muscle.emoji} {muscle.label}
+            {libMeta?.emoji} {libMeta?.label} • {muscle.emoji} {getMuscleGroupLabel(exercise.muscleGroup, lang)}
           </span>
-          <h2 className="font-display text-lg font-bold mt-0.5">{exercise.name}</h2>
+          <h2 className="font-display text-lg font-bold mt-0.5">{localized.name}</h2>
         </div>
 
         <div className="p-6 space-y-6">
@@ -947,7 +1002,7 @@ function WorkoutSessionModal({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#5B6472] dark:text-[#9BA4B2]">
-                  اختر نمط المؤقت
+                  {tr('اختر نمط المؤقت', 'Choose timer mode')}
                 </span>
                 <button
                   type="button"
@@ -956,7 +1011,7 @@ function WorkoutSessionModal({
                   style={{ color: primaryColor }}
                 >
                   <Settings className="h-3.5 w-3.5" />
-                  <span>تخصيص الوقت</span>
+                  <span>{tr('تخصيص الوقت', 'Customize')}</span>
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -979,9 +1034,11 @@ function WorkoutSessionModal({
                       style={selected ? { backgroundColor: primaryColor } : undefined}
                     >
                       <span className="text-xl block mb-1">{cfg.emoji}</span>
-                      <span className="font-display text-xs font-bold block">{cfg.label}</span>
+                      <span className="font-display text-xs font-bold block">
+                        {isEn ? cfg.enLabel : cfg.label}
+                      </span>
                       <span className={`text-[10px] ${selected ? 'text-white/90' : 'text-[#5B6472] dark:text-[#9BA4B2]'}`}>
-                        {cfg.description}
+                        {isEn ? cfg.enDescription : cfg.description}
                       </span>
                     </button>
                   );
@@ -1000,11 +1057,11 @@ function WorkoutSessionModal({
               }}
             >
               <span>
-                {phase === 'IDLE' && '⏸️ جاهز للبدء'}
-                {phase === 'PREPARE' && '🧘 استعد...'}
-                {phase === 'WORK' && '💪 وقت التمرين!'}
-                {phase === 'REST' && '😮‍💨 فترة راحة'}
-                {phase === 'FINISHED' && '🎉 انتهى التمرين بنجاح!'}
+                {phase === 'IDLE' && tr('⏸️ جاهز للبدء', '⏸️ Ready to Start')}
+                {phase === 'PREPARE' && tr('🧘 استعد...', '🧘 Get Ready...')}
+                {phase === 'WORK' && tr('💪 وقت التمرين!', '💪 Work Time!')}
+                {phase === 'REST' && tr('😮‍💨 فترة راحة', '😮‍💨 Rest')}
+                {phase === 'FINISHED' && tr('🎉 انتهى التمرين بنجاح!', '🎉 Workout Complete!')}
               </span>
             </div>
           </div>
@@ -1020,7 +1077,7 @@ function WorkoutSessionModal({
                 paused={phase === 'REST' || phase === 'FINISHED' || (phase !== 'IDLE' && !isRunning)}
               />
               <p className="text-[11px] text-center text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed line-clamp-2 px-1">
-                {exercise.instructions}
+                {localized.instructions}
               </p>
             </div>
 
@@ -1058,7 +1115,9 @@ function WorkoutSessionModal({
                   </span>
                   {currentRound > 0 && (
                     <span className="text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] mt-1">
-                      الجولة {currentRound} من {activeConfig.rounds}
+                      {isEn
+                        ? `Round ${currentRound} of ${activeConfig.rounds}`
+                        : `الجولة ${currentRound} من ${activeConfig.rounds}`}
                     </span>
                   )}
                 </div>
@@ -1073,7 +1132,7 @@ function WorkoutSessionModal({
               onClick={stopTimer}
               disabled={phase === 'IDLE'}
               className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] border border-[#DCE0E6] dark:border-[#2F3742] text-[#5B6472] dark:text-[#9BA4B2] disabled:opacity-40 hover:bg-black/5"
-              title="إعادة تعيين"
+              title={tr('إعادة تعيين', 'Reset')}
             >
               <RotateCcw className="h-5 w-5" />
             </button>
@@ -1095,17 +1154,17 @@ function WorkoutSessionModal({
               {phase === 'FINISHED' ? (
                 <>
                   <RefreshCw className="h-5 w-5" />
-                  <span>إعادة التمرين</span>
+                  <span>{tr('إعادة التمرين', 'Restart')}</span>
                 </>
               ) : isRunning ? (
                 <>
                   <Pause className="h-5 w-5" />
-                  <span>إيقاف مؤقت</span>
+                  <span>{tr('إيقاف مؤقت', 'Pause')}</span>
                 </>
               ) : (
                 <>
                   <Play className="h-5 w-5 fill-current" />
-                  <span>{phase === 'IDLE' ? 'ابدأ الآن' : 'استئناف'}</span>
+                  <span>{phase === 'IDLE' ? tr('ابدأ الآن', 'Start Now') : tr('استئناف', 'Resume')}</span>
                 </>
               )}
             </button>
@@ -1115,7 +1174,7 @@ function WorkoutSessionModal({
               onClick={skipPhase}
               disabled={phase === 'IDLE' || phase === 'FINISHED'}
               className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] border border-[#DCE0E6] dark:border-[#2F3742] text-[#5B6472] dark:text-[#9BA4B2] disabled:opacity-40 hover:bg-black/5"
-              title="تخطي المرحلة"
+              title={tr('تخطي المرحلة', 'Skip phase')}
             >
               <SkipForward className="h-5 w-5" />
             </button>
@@ -1127,19 +1186,25 @@ function WorkoutSessionModal({
               <span className="block font-mono text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
                 {Math.floor(elapsedTotalSec / 60)}:{String(elapsedTotalSec % 60).padStart(2, '0')}
               </span>
-              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">الوقت المنقضي</span>
+              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr('الوقت المنقضي', 'Elapsed')}
+              </span>
             </div>
             <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] p-3 text-center border border-[#E6E8EC] dark:border-[#262C34]">
               <span className="block font-mono text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
                 {currentRound}/{activeConfig.rounds}
               </span>
-              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">الجولات</span>
+              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr('الجولات', 'Rounds')}
+              </span>
             </div>
             <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] p-3 text-center border border-[#E6E8EC] dark:border-[#262C34]">
               <span className="block font-mono text-sm font-bold text-orange-500">
                 {estimatedCalories}
               </span>
-              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">سعرة محروقة</span>
+              <span className="text-[10px] text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr('سعرة محروقة', 'Calories')}
+              </span>
             </div>
           </div>
 
@@ -1153,7 +1218,7 @@ function WorkoutSessionModal({
             }}
           >
             <CheckCircle2 className="h-5 w-5" />
-            <span>تسجيل إتمام التمرين وحفظ السجل</span>
+            <span>{tr('تسجيل إتمام التمرين وحفظ السجل', 'Complete & Save Workout')}</span>
           </button>
         </div>
       </motion.div>
@@ -1163,12 +1228,12 @@ function WorkoutSessionModal({
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#171B20] p-6 space-y-4 shadow-xl">
             <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              ⚙️ إعدادات المؤقت المخصص
+              {tr('⚙️ إعدادات المؤقت المخصص', '⚙️ Custom Timer Settings')}
             </h3>
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-[#5B6472] dark:text-[#9BA4B2] block mb-1">
-                  وقت التمرين: {customWork} ثانية
+                  {isEn ? `Work duration: ${customWork} sec` : `وقت التمرين: ${customWork} ثانية`}
                 </label>
                 <input
                   type="range"
@@ -1182,7 +1247,7 @@ function WorkoutSessionModal({
               </div>
               <div>
                 <label className="text-xs text-[#5B6472] dark:text-[#9BA4B2] block mb-1">
-                  وقت الراحة: {customRest} ثانية
+                  {isEn ? `Rest duration: ${customRest} sec` : `وقت الراحة: ${customRest} ثانية`}
                 </label>
                 <input
                   type="range"
@@ -1196,7 +1261,7 @@ function WorkoutSessionModal({
               </div>
               <div>
                 <label className="text-xs text-[#5B6472] dark:text-[#9BA4B2] block mb-1">
-                  عدد الجولات: {customRounds} جولات
+                  {isEn ? `Rounds: ${customRounds} rounds` : `عدد الجولات: ${customRounds} جولات`}
                 </label>
                 <input
                   type="range"
@@ -1220,14 +1285,14 @@ function WorkoutSessionModal({
                 className="flex-1 min-h-[42px] rounded-xl text-white text-xs font-bold shadow-xs"
                 style={{ backgroundColor: primaryColor }}
               >
-                تطبيق وحفظ
+                {tr('تطبيق وحفظ', 'Apply & Save')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCustomDialog(false)}
                 className="flex-1 min-h-[42px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-medium"
               >
-                إلغاء
+                {tr('إلغاء', 'Cancel')}
               </button>
             </div>
           </div>

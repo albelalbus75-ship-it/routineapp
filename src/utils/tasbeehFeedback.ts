@@ -6,6 +6,18 @@ export interface TasbeehFeedbackSettings {
 const FEEDBACK_STORAGE_KEY = 'routineher_tasbeeh_feedback_v1';
 
 let sharedAudioCtx: AudioContext | null = null;
+let isQuranCurrentlyPlaying = false;
+
+/**
+ * يتم استدعاؤها تلقائياً من مشغل القرآن لكتم صوت نقرات المسبحة أثناء تلاوة القرآن
+ */
+export function setQuranPlayingMutedState(playing: boolean): void {
+  isQuranCurrentlyPlaying = playing;
+}
+
+export function isTasbeehMutedByQuran(): boolean {
+  return isQuranCurrentlyPlaying;
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -48,6 +60,9 @@ export function syncTasbeehFeedbackSettings(settings: Partial<TasbeehFeedbackSet
 }
 
 export function playTasbeehClickSound(completed = false): void {
+  // إسكات صوت المسبحة تلقائياً عند تشغيل القرآن الكريم
+  if (isQuranCurrentlyPlaying) return;
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -102,7 +117,7 @@ export function triggerTasbeehSensoryFeedback(options?: { completed?: boolean })
   const completed = Boolean(options?.completed);
   const { soundEnabled, hapticEnabled } = getTasbeehFeedbackSettings();
 
-  if (soundEnabled) {
+  if (soundEnabled && !isQuranCurrentlyPlaying) {
     playTasbeehClickSound(completed);
   }
   if (hapticEnabled) {

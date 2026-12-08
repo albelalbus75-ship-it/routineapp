@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { BookOpen, GraduationCap, X } from 'lucide-react';
-import { KNOWLEDGE_ARTICLES } from '../data/spiritualData';
+import { GraduationCap, X } from 'lucide-react';
+import { KNOWLEDGE_ARTICLES, getLocalizedKnowledgeArticle } from '../data/spiritualData';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { KnowledgeArticle } from '../types/spiritual';
 
 interface KnowledgeViewProps {
@@ -10,27 +11,40 @@ interface KnowledgeViewProps {
 }
 
 export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
+  const { lang, tr } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedArticle, setSelectedArticle] = useState<KnowledgeArticle | null>(null);
+  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
 
   const primary = genderTheme.primaryColor;
   const secondary = genderTheme.secondaryColor;
 
+  const localizedArticles = useMemo(
+    () => KNOWLEDGE_ARTICLES.map((a) => getLocalizedKnowledgeArticle(a, lang)),
+    [lang]
+  );
+
   const filteredArticles = useMemo(() => {
-    if (!selectedCategory) return KNOWLEDGE_ARTICLES;
-    return KNOWLEDGE_ARTICLES.filter((a) => a.category === selectedCategory);
-  }, [selectedCategory]);
+    if (!selectedCategory) return localizedArticles;
+    return localizedArticles.filter((a) => a.category === selectedCategory);
+  }, [selectedCategory, localizedArticles]);
+
+  const selectedArticle: KnowledgeArticle | null = useMemo(
+    () => localizedArticles.find((a) => a.id === selectedArticleId) ?? null,
+    [localizedArticles, selectedArticleId]
+  );
 
   const categories = [
-    { id: 'FIQH', label: 'الفقه', emoji: '⚖️' },
-    { id: 'SEERAH', label: 'السيرة', emoji: '🕌' },
-    { id: 'AQEEDAH', label: 'العقيدة', emoji: '🕋' },
-    { id: 'TAZKIYAH', label: 'التزكية', emoji: '🌿' },
+    { id: 'FIQH', label: tr('الفقه', 'Fiqh'), emoji: '⚖️' },
+    { id: 'SEERAH', label: tr('السيرة', 'Seerah'), emoji: '🕌' },
+    { id: 'AQEEDAH', label: tr('العقيدة', 'Creed'), emoji: '🕋' },
+    { id: 'TAZKIYAH', label: tr('التزكية', 'Purification'), emoji: '🌿' },
   ];
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto pb-20">
-      <h1 className="font-display text-lg font-bold">العلم الشرعي 📚</h1>
+      <h1 className="font-display text-lg font-bold">
+        {tr('العلم الشرعي 📚', 'Islamic Knowledge 📚')}
+      </h1>
 
       {/* Compact Hero Banner */}
       <section
@@ -41,8 +55,12 @@ export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
       >
         <GraduationCap className="h-6 w-6 text-white/90 shrink-0" />
         <div>
-          <h2 className="font-display text-base font-bold">موسوعة الفقه والسيرة</h2>
-          <p className="text-[11px] text-white/90">مقالات مختصرة وميسرة.</p>
+          <h2 className="font-display text-base font-bold">
+            {tr('موسوعة الفقه والسيرة', 'Fiqh & Seerah Compendium')}
+          </h2>
+          <p className="text-[11px] text-white/90">
+            {tr('مقالات مختصرة وميسرة.', 'Concise and accessible articles.')}
+          </p>
         </div>
       </section>
 
@@ -58,7 +76,7 @@ export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
           }`}
           style={selectedCategory === null ? { backgroundColor: primary } : undefined}
         >
-          الكل ({KNOWLEDGE_ARTICLES.length})
+          {tr('الكل', 'All')} ({KNOWLEDGE_ARTICLES.length})
         </button>
         {categories.map((cat) => {
           const active = selectedCategory === cat.id;
@@ -88,7 +106,7 @@ export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
             key={article.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => setSelectedArticle(article)}
+            onClick={() => setSelectedArticleId(article.id)}
             className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-5 shadow-xs hover:shadow-md cursor-pointer transition-all flex items-center gap-4"
           >
             <div
@@ -126,7 +144,8 @@ export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedArticle(null)}
+                onClick={() => setSelectedArticleId(null)}
+                aria-label={tr('إغلاق', 'Close')}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
               >
                 <X className="h-4 w-4" />
@@ -139,11 +158,11 @@ export function KnowledgeView({ genderTheme }: KnowledgeViewProps) {
 
             <button
               type="button"
-              onClick={() => setSelectedArticle(null)}
+              onClick={() => setSelectedArticleId(null)}
               className="w-full min-h-[46px] rounded-2xl text-white font-bold text-xs shadow-sm"
               style={{ backgroundColor: primary }}
             >
-              إغلاق المقال
+              {tr('إغلاق المقال', 'Close Article')}
             </button>
           </motion.div>
         </div>

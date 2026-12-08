@@ -11,7 +11,8 @@ import {
   Timer,
   TrendingUp,
 } from 'lucide-react';
-import { GenderTheme } from '../data/genderThemes';
+import { GenderTheme, getGenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { AppTab } from '../types/routine';
 
 interface NavigationShellProps {
@@ -21,17 +22,17 @@ interface NavigationShellProps {
   onOpenNewRoutine: () => void;
 }
 
-const NAV_ITEMS: { id: AppTab; label: string; icon: typeof CalendarCheck2 }[] = [
-  { id: 'today', label: 'يومي', icon: CalendarCheck2 },
-  { id: 'prayer', label: 'الصلاة', icon: Sparkles },
-  { id: 'water', label: 'الماء', icon: Droplets },
-  { id: 'adhkar', label: 'الأذكار', icon: Scroll },
-  { id: 'routines', label: 'الروتين', icon: Layers },
-  { id: 'qibla', label: 'القبلة', icon: Compass },
-  { id: 'stats', label: 'الإحصائيات', icon: TrendingUp },
-  { id: 'focus', label: 'التركيز', icon: Timer },
-  { id: 'journal', label: 'ملفي', icon: BookOpen },
-  { id: 'settings', label: 'الإعدادات', icon: Settings },
+const NAV_ITEMS: { id: AppTab; labelAr: string; labelEn: string; icon: typeof CalendarCheck2 }[] = [
+  { id: 'today', labelAr: 'يومي', labelEn: 'Today', icon: CalendarCheck2 },
+  { id: 'prayer', labelAr: 'الصلاة', labelEn: 'Prayer', icon: Sparkles },
+  { id: 'water', labelAr: 'الماء', labelEn: 'Water', icon: Droplets },
+  { id: 'adhkar', labelAr: 'الأذكار', labelEn: 'Adhkar', icon: Scroll },
+  { id: 'routines', labelAr: 'الروتين', labelEn: 'Routines', icon: Layers },
+  { id: 'qibla', labelAr: 'القبلة', labelEn: 'Qibla', icon: Compass },
+  { id: 'stats', labelAr: 'الإحصائيات', labelEn: 'Stats', icon: TrendingUp },
+  { id: 'focus', labelAr: 'التركيز', labelEn: 'Focus', icon: Timer },
+  { id: 'journal', labelAr: 'ملفي', labelEn: 'Profile', icon: BookOpen },
+  { id: 'settings', labelAr: 'الإعدادات', labelEn: 'Settings', icon: Settings },
 ];
 
 export function NavigationShell({
@@ -40,6 +41,9 @@ export function NavigationShell({
   onSelectTab,
   onOpenNewRoutine,
 }: NavigationShellProps) {
+  const { lang, tr } = useLanguage();
+  const localizedTheme = genderTheme ? getGenderTheme(genderTheme.gender, lang) : undefined;
+
   return (
     <>
       {/* Desktop & Mobile Top Bar */}
@@ -50,11 +54,16 @@ export function NavigationShell({
             onClick={() => onSelectTab('today')}
             className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B46C1]"
           >
-            {genderTheme ? `${genderTheme.appName} ${genderTheme.emoji}` : 'الروتين اليومي 🌿'}
+            {localizedTheme
+              ? `${localizedTheme.appName} ${localizedTheme.emoji}`
+              : tr('الروتين اليومي 🌿', 'Daily Routine 🌿')}
           </button>
 
           {/* Desktop Nav Items */}
-          <nav aria-label="التنقل الرئيسي" className="hidden lg:flex items-center gap-4 overflow-x-auto no-scrollbar py-1">
+          <nav
+            aria-label={tr('التنقل الرئيسي', 'Main navigation')}
+            className="hidden lg:flex items-center gap-4 overflow-x-auto no-scrollbar py-1"
+          >
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -69,7 +78,7 @@ export function NavigationShell({
                       : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
                   }`}
                 >
-                  {item.label}
+                  {tr(item.labelAr, item.labelEn)}
                   {isActive && (
                     <span
                       aria-hidden="true"
@@ -88,7 +97,7 @@ export function NavigationShell({
               className="inline-flex min-h-[40px] md:min-h-[42px] items-center gap-2 rounded-xl bg-[#6B46C1] px-4 py-2 text-sm font-medium text-white transition-all duration-150 hover:bg-[#55359E] active:scale-[0.98] whitespace-nowrap shrink-0 dark:bg-[#7E57C2] dark:hover:bg-[#6B46C1]"
             >
               <Plus className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-              <span>مهمة جديدة</span>
+              <span>{tr('مهمة جديدة', 'New Task')}</span>
             </button>
           </div>
         </div>
@@ -96,7 +105,7 @@ export function NavigationShell({
 
       {/* Mobile Bottom Tab Bar (Primary 5 destinations) */}
       <nav
-        aria-label="التنقل السفلي"
+        aria-label={tr('التنقل السفلي', 'Bottom navigation')}
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E6E8EC] bg-white/95 backdrop-blur-md lg:hidden pb-safe dark:border-[#242A33] dark:bg-[#14181D]/95"
       >
         <div className="grid h-16 grid-cols-5 items-center">
@@ -117,7 +126,7 @@ export function NavigationShell({
               >
                 <Icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.2 : 1.75} />
                 <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
-                  {item.label}
+                  {tr(item.labelAr, item.labelEn)}
                 </span>
               </button>
             );

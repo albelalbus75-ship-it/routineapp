@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Compass,
   Droplets,
+  Globe,
   Heart,
   Moon,
   NotebookPen,
@@ -18,6 +19,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { AppTab } from '../types/routine';
 import { SpiritualSectionType } from '../types/spiritual';
 
@@ -45,6 +47,7 @@ export function LeftSideDock({
   genderTheme,
 }: LeftSideDockProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const { isEn, setLang, t, tr } = useLanguage();
 
   const primary = genderTheme.primaryColor;
   const secondary = genderTheme.secondaryColor;
@@ -52,63 +55,63 @@ export function LeftSideDock({
   const items: SideNavItem[] = [
     {
       id: 'adhkar',
-      label: 'الأذكار',
+      label: t('nav_adhkar'),
       icon: Scroll,
       isActive: activeTab === 'adhkar',
       onClick: () => onSelectTab('adhkar'),
     },
     {
       id: 'quran',
-      label: 'القرآن',
+      label: t('nav_quran_short'),
       icon: BookOpen,
       isActive: activeTab === 'quran',
       onClick: () => onSelectTab('quran'),
     },
     {
       id: 'prayer',
-      label: 'الصلاة',
+      label: t('nav_prayer'),
       icon: Sparkles,
       isActive: activeTab === 'prayer',
       onClick: () => onSelectTab('prayer'),
     },
     {
       id: 'water',
-      label: 'الماء',
+      label: t('nav_water'),
       icon: Droplets,
       isActive: activeTab === 'water',
       onClick: () => onSelectTab('water'),
     },
     {
       id: 'calendar',
-      label: 'التقويم',
+      label: t('nav_calendar_short'),
       icon: Calendar,
       isActive: activeTab === 'spiritual' && activeSpiritualSection === 'calendar',
       onClick: () => onSelectSpiritualSection('calendar'),
     },
     {
       id: 'wird',
-      label: 'الورد',
+      label: t('nav_wird'),
       icon: Target,
       isActive: activeTab === 'spiritual' && activeSpiritualSection === 'goals',
       onClick: () => onSelectSpiritualSection('goals'),
     },
     {
       id: 'goals',
-      label: 'الأهداف',
+      label: t('nav_goals_short'),
       icon: Target,
       isActive: activeTab === 'spiritual' && activeSpiritualSection === 'goals',
       onClick: () => onSelectSpiritualSection('goals'),
     },
     {
       id: 'qibla',
-      label: 'القبلة',
+      label: t('nav_qibla_short'),
       icon: Compass,
       isActive: activeTab === 'qibla',
       onClick: () => onSelectTab('qibla'),
     },
     {
       id: 'selfcare',
-      label: genderTheme.gender === 'male' ? 'التطوير' : 'العناية',
+      label: genderTheme.gender === 'male' ? tr('التطوير', 'Growth') : tr('العناية', 'Self-Care'),
       icon: Heart,
       isActive: activeTab === 'selfcare',
       onClick: () => onSelectTab('selfcare'),
@@ -117,7 +120,7 @@ export function LeftSideDock({
       ? [
           {
             id: 'rhythm',
-            label: 'الدورة',
+            label: t('nav_rhythm_short'),
             icon: Moon,
             isActive: activeTab === 'rhythm',
             onClick: () => onSelectTab('rhythm'),
@@ -126,31 +129,38 @@ export function LeftSideDock({
       : []),
     {
       id: 'stats',
-      label: 'إحصاءات',
+      label: t('nav_stats_short'),
       icon: TrendingUp,
       isActive: activeTab === 'stats',
       onClick: () => onSelectTab('stats'),
     },
     {
       id: 'focus',
-      label: 'التركيز',
+      label: t('nav_focus_short'),
       icon: Timer,
       isActive: activeTab === 'focus',
       onClick: () => onSelectTab('focus'),
     },
     {
       id: 'journal',
-      label: 'اليوميات',
+      label: t('nav_journal_short'),
       icon: NotebookPen,
       isActive: activeTab === 'journal',
       onClick: () => onSelectTab('journal'),
     },
     {
       id: 'settings',
-      label: 'الإعدادات',
+      label: t('nav_settings'),
       icon: Settings,
       isActive: activeTab === 'settings',
       onClick: () => onSelectTab('settings'),
+    },
+    {
+      id: 'language',
+      label: isEn ? 'العربية' : 'EN',
+      icon: Globe,
+      isActive: false,
+      onClick: () => setLang(isEn ? 'ar' : 'en'),
     },
   ];
 
@@ -165,7 +175,7 @@ export function LeftSideDock({
       <AnimatePresence initial={false}>
         {isOpen && (
           <motion.aside
-            aria-label="القائمة الجانبية اليسرى"
+            aria-label={tr('القائمة الجانبية السريعة', 'Quick side dock')}
             initial={{ x: -80, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -80, opacity: 0 }}
@@ -209,7 +219,7 @@ export function LeftSideDock({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={isOpen ? 'إخفاء قائمة اليسار' : 'إظهار قائمة اليسار'}
+        aria-label={isOpen ? tr('إخفاء قائمة اليسار', 'Hide side dock') : tr('إظهار قائمة اليسار', 'Show side dock')}
         className="pointer-events-auto ml-1 flex h-10 w-6 items-center justify-center rounded-xl bg-white/25 dark:bg-white/10 backdrop-blur-xl border border-white/55 dark:border-white/20 shadow-[0_6px_14px_rgba(15,23,42,0.14),inset_0_1px_1px_rgba(255,255,255,0.85)] text-[#2D3644] dark:text-white/90 hover:bg-white/40 transition-all active:scale-95"
       >
         {isOpen ? (

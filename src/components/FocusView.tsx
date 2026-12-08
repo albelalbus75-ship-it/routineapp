@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toDateKey } from '../data/defaults';
+import { useLanguage } from '../i18n/LanguageContext';
 import { FocusSessionLog, Gender, RoutineItem } from '../types/routine';
 import { ProgressRing } from './ProgressRing';
 
@@ -25,31 +26,39 @@ type FocusMode = 'focus_25' | 'focus_50' | 'short_break' | 'long_break';
 
 const MODE_CONFIG: Record<
   FocusMode,
-  { label: string; minutes: number; sessionType: 'focus' | 'break'; subtitle: string }
+  { label: string; enLabel: string; minutes: number; sessionType: 'focus' | 'break'; subtitle: string; enSubtitle: string }
 > = {
   focus_25: {
     label: 'بومودورو 25 د',
+    enLabel: 'Pomodoro 25m',
     minutes: 25,
     sessionType: 'focus',
     subtitle: 'جلسة تركيز عميق بدون تشتت',
+    enSubtitle: 'Deep focus session without distractions',
   },
   focus_50: {
     label: 'عمل عميق 50 د',
+    enLabel: 'Deep Work 50m',
     minutes: 50,
     sessionType: 'focus',
     subtitle: 'جلسة مطوّلة للإنجاز المكثف',
+    enSubtitle: 'Extended session for intensive work',
   },
   short_break: {
     label: 'راحة 5 د',
+    enLabel: 'Break 5m',
     minutes: 5,
     sessionType: 'break',
     subtitle: 'استراحة قصيرة لشرب الماء وإراحة العينين',
+    enSubtitle: 'Short break to hydrate and rest your eyes',
   },
   long_break: {
     label: 'راحة 15 د',
+    enLabel: 'Break 15m',
     minutes: 15,
     sessionType: 'break',
     subtitle: 'استراحة استشفاء بعد 4 جلسات تركيز',
+    enSubtitle: 'Recovery break after 4 focus sessions',
   },
 };
 
@@ -89,6 +98,7 @@ export function FocusView({
   onLogSession,
   onDeleteSession,
 }: FocusViewProps) {
+  const { isEn, tr } = useLanguage();
   const [mode, setMode] = useState<FocusMode>('focus_25');
   const [selectedRoutineId, setSelectedRoutineId] = useState<string>('');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(MODE_CONFIG.focus_25.minutes * 60);
@@ -97,6 +107,8 @@ export function FocusView({
 
   const todayKey = toDateKey(new Date());
   const activeConfig = MODE_CONFIG[mode];
+  const activeModeLabel = isEn ? activeConfig.enLabel : activeConfig.label;
+  const activeModeSubtitle = isEn ? activeConfig.enSubtitle : activeConfig.subtitle;
   const totalSeconds = activeConfig.minutes * 60;
 
   const todayRoutines = useMemo(() => {
@@ -128,14 +140,18 @@ export function FocusView({
           const chosen = routines.find((r) => r.id === selectedRoutineId);
           onLogSession({
             routineId: chosen?.id,
-            routineTitle: chosen?.title ?? activeConfig.label,
+            routineTitle: chosen?.title ?? activeModeLabel,
             mode: activeConfig.sessionType,
             durationMinutes: activeConfig.minutes,
           });
           setJustCompletedMsg(
             activeConfig.sessionType === 'focus'
-              ? `تم إتمام جلسة تركيز (${activeConfig.minutes} د) وحفظها في سجلك!`
-              : `انتهت الاستراحة (${activeConfig.minutes} د) — جاهز للعودة للعمل.`
+              ? isEn
+                ? `Completed a focus session (${activeConfig.minutes}m) and saved to your log!`
+                : `تم إتمام جلسة تركيز (${activeConfig.minutes} د) وحفظها في سجلك!`
+              : isEn
+                ? `Break finished (${activeConfig.minutes}m) — ready to get back to work.`
+                : `انتهت الاستراحة (${activeConfig.minutes} د) — جاهز للعودة للعمل.`
           );
           return 0;
         }
@@ -143,7 +159,7 @@ export function FocusView({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isRunning, routines, selectedRoutineId, activeConfig, onLogSession]);
+  }, [isRunning, routines, selectedRoutineId, activeConfig, activeModeLabel, isEn, onLogSession]);
 
   const handleSelectMode = (nextMode: FocusMode) => {
     setMode(nextMode);
@@ -162,13 +178,17 @@ export function FocusView({
     const chosen = routines.find((r) => r.id === selectedRoutineId);
     onLogSession({
       routineId: chosen?.id,
-      routineTitle: chosen?.title ?? activeConfig.label,
+      routineTitle: chosen?.title ?? activeModeLabel,
       mode: activeConfig.sessionType,
       durationMinutes: activeConfig.minutes,
     });
     setIsRunning(false);
     setRemainingSeconds(totalSeconds);
-    setJustCompletedMsg(`تم تسجيل جلسة "${chosen?.title ?? activeConfig.label}" بنجاح.`);
+    setJustCompletedMsg(
+      isEn
+        ? `Session "${chosen?.title ?? activeModeLabel}" saved successfully.`
+        : `تم تسجيل جلسة "${chosen?.title ?? activeModeLabel}" بنجاح.`
+    );
   };
 
   const minutes = Math.floor(remainingSeconds / 60);
@@ -180,12 +200,14 @@ export function FocusView({
     <div className="space-y-6 max-w-3xl mx-auto pb-16">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] [text-wrap:balance]">
-          مؤقت التركيز (بومودورو) 🍅
+          {tr('مؤقت التركيز (بومودورو) 🍅', 'Focus Timer (Pomodoro) 🍅')}
         </h1>
         <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-          {gender === 'male'
-            ? 'نظّم جلسات عملك العميق مع استراحات منتظمة، وتُحفظ جلساتك تلقائياً في جهازك.'
-            : 'نظّمي جلسات عملكِ العميق مع استراحات منتظمة، وتُحفظ جلساتكِ تلقائياً في جهازكِ.'}
+          {isEn
+            ? 'Organize your deep work sessions with regular breaks — sessions are saved automatically.'
+            : gender === 'male'
+              ? 'نظّم جلسات عملك العميق مع استراحات منتظمة، وتُحفظ جلساتك تلقائياً في جهازك.'
+              : 'نظّمي جلسات عملكِ العميق مع استراحات منتظمة، وتُحفظ جلساتكِ تلقائياً في جهازكِ.'}
         </p>
       </div>
 
@@ -204,7 +226,7 @@ export function FocusView({
             onClick={() => setJustCompletedMsg(null)}
             className="text-xs underline"
           >
-            إخفاء
+            {tr('إخفاء', 'Dismiss')}
           </button>
         </div>
       )}
@@ -226,7 +248,7 @@ export function FocusView({
                     : 'text-[#5B6472] hover:text-[#181D24] dark:text-[#9BA4B2] dark:hover:text-[#F1F4F8]'
                 }`}
               >
-                {MODE_CONFIG[key].label}
+                {isEn ? MODE_CONFIG[key].enLabel : MODE_CONFIG[key].label}
               </button>
             );
           })}
@@ -238,7 +260,7 @@ export function FocusView({
             htmlFor="focus-routine-select"
             className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1.5"
           >
-            ربط الجلسة بمهمة (اختياري)
+            {tr('ربط الجلسة بمهمة (اختياري)', 'Link session to a task (optional)')}
           </label>
           <select
             id="focus-routine-select"
@@ -246,7 +268,7 @@ export function FocusView({
             onChange={(e) => setSelectedRoutineId(e.target.value)}
             className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 py-2 text-sm text-[#181D24] dark:text-[#F1F4F8] focus:border-[#6B2D5C] focus:outline-none"
           >
-            <option value="">جلسة تركيز عامة</option>
+            <option value="">{tr('جلسة تركيز عامة', 'General focus session')}</option>
             {todayRoutines.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.title} ({r.scheduledTime})
@@ -262,7 +284,7 @@ export function FocusView({
             size={190}
             strokeWidth={8}
             label={formattedTime}
-            subLabel={activeConfig.subtitle}
+            subLabel={activeModeSubtitle}
           />
 
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -277,13 +299,15 @@ export function FocusView({
               {isRunning ? (
                 <>
                   <Pause className="h-4 w-4" />
-                  <span>إيقاف مؤقت</span>
+                  <span>{tr('إيقاف مؤقت', 'Pause')}</span>
                 </>
               ) : (
                 <>
                   <Play className="h-4 w-4" />
                   <span>
-                    {remainingSeconds === totalSeconds ? 'بدء الجلسة' : 'استئناف'}
+                    {remainingSeconds === totalSeconds
+                      ? tr('بدء الجلسة', 'Start Session')
+                      : tr('استئناف', 'Resume')}
                   </span>
                 </>
               )}
@@ -295,7 +319,7 @@ export function FocusView({
               className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl border border-[#DCE0E6] dark:border-[#2E3540] px-4 py-2.5 text-sm font-medium text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F5F8] dark:hover:bg-[#222831] transition-colors"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>إعادة</span>
+              <span>{tr('إعادة', 'Reset')}</span>
             </button>
 
             <button
@@ -304,7 +328,7 @@ export function FocusView({
               className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#EFF2F5] dark:bg-[#1E232A] px-4 py-2.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:bg-[#E4E8EE] dark:hover:bg-[#272E37] transition-colors"
             >
               <CheckCircle2 className="h-4 w-4 text-[#2D6A4F] dark:text-[#8CD2B3]" />
-              <span>تسجيل كمكتملة</span>
+              <span>{tr('تسجيل كمكتملة', 'Mark Completed')}</span>
             </button>
           </div>
         </div>
@@ -316,7 +340,7 @@ export function FocusView({
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#6B2D5C] dark:text-[#DBA3CE]" />
             <h2 className="font-display text-lg font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              سجل جلسات اليوم
+              {tr('سجل جلسات اليوم', "Today's Sessions")}
             </h2>
           </div>
           <div className="flex items-center gap-4 text-xs text-[#5B6472] dark:text-[#9BA4B2]">
@@ -325,21 +349,24 @@ export function FocusView({
               <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
                 {todayFocusMinutes}
               </strong>{' '}
-              دقيقة تركيز
+              {tr('دقيقة تركيز', 'focus min')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Coffee className="h-4 w-4 text-[#2D6A4F] dark:text-[#8CD2B3]" />
               <strong className="font-mono text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
                 {todaySessions.length}
               </strong>{' '}
-              جلسات
+              {tr('جلسات', 'sessions')}
             </span>
           </div>
         </div>
 
         {todaySessions.length === 0 ? (
           <p className="py-6 text-center text-sm text-[#5B6472] dark:text-[#9BA4B2]">
-            لم تسجل أي جلسات تركيز اليوم بعد — ابدأ جلستك الأولى الآن!
+            {tr(
+              'لم تسجل أي جلسات تركيز اليوم بعد — ابدأ جلستك الأولى الآن!',
+              'No focus sessions logged today yet — start your first one now!'
+            )}
           </p>
         ) : (
           <ul className="divide-y divide-[#EEF0F3] dark:divide-[#242A33]">
@@ -353,14 +380,16 @@ export function FocusView({
                     {session.routineTitle}
                   </p>
                   <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] mt-0.5">
-                    {session.mode === 'focus' ? 'جلسة تركيز' : 'استراحة'} ·{' '}
-                    <span className="font-mono tabular-nums">{session.durationMinutes} د</span>
+                    {session.mode === 'focus'
+                      ? tr('جلسة تركيز', 'Focus session')
+                      : tr('استراحة', 'Break')}{' '}
+                    · <span className="font-mono tabular-nums">{session.durationMinutes} {tr('د', 'm')}</span>
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onDeleteSession(session.id)}
-                  aria-label="حذف الجلسة"
+                  aria-label={tr('حذف الجلسة', 'Delete session')}
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-[#7A8494] hover:bg-[#FDF2F4] hover:text-[#9F1239] dark:hover:bg-[#2F161D] dark:hover:text-[#F5A3B7] transition-colors"
                 >
                   <Trash2 className="h-4 w-4" />

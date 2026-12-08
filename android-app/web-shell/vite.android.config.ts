@@ -10,6 +10,11 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../..');
 const outDir = path.resolve(__dirname, '../app/src/main/assets/www');
 
+const resolvePkg = (pkg: string) => {
+  const localPath = path.resolve(__dirname, 'node_modules', pkg);
+  return fs.existsSync(localPath) ? localPath : path.resolve(repoRoot, 'node_modules', pkg);
+};
+
 export default defineConfig({
   root: __dirname,
   base: '/',
@@ -63,15 +68,16 @@ export default defineConfig({
     alias: {
       '@': repoRoot,
       '/@repo-src': path.resolve(repoRoot, 'src'),
-      react: path.resolve(__dirname, 'node_modules/react'),
-      'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
-      'framer-motion': path.resolve(__dirname, 'node_modules/framer-motion'),
-      'lucide-react': path.resolve(__dirname, 'node_modules/lucide-react'),
+      react: resolvePkg('react'),
+      'react-dom': resolvePkg('react-dom'),
+      'framer-motion': resolvePkg('framer-motion'),
+      'lucide-react': resolvePkg('lucide-react'),
+      firebase: resolvePkg('firebase'),
     },
   },
   build: {
     outDir,
-    emptyOutDir: true,
+    emptyOutDir: false,
     chunkSizeWarningLimit: 3000,
   },
 });

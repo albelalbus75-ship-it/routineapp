@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
-  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -21,7 +21,12 @@ import {
   X,
 } from 'lucide-react';
 import { ALL_114_SURAHS } from '../data/quranData';
-import { QURAN_RECITERS, RECITER_CATEGORIES } from '../data/quranAudioData';
+import {
+  QURAN_RECITERS,
+  RECITER_CATEGORIES,
+  getLocalizedReciter,
+  getReciterCategoryLabel,
+} from '../data/quranAudioData';
 import { SURAHS } from '../data/quranApi';
 import { AyahCard } from './AyahCard';
 import { GenderTheme } from '../data/genderThemes';
@@ -29,6 +34,7 @@ import { QuranAudioController } from '../hooks/useQuranAudio';
 import { QuranLastRead, ReciterCategory, SurahMeta } from '../types/quran';
 import { formatAudioBytes, makeSurahManifestKey } from '../utils/quranOfflineStorage';
 import { QuranAudioPlayer } from './QuranAudioPlayer';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface QuranViewProps {
   genderTheme: GenderTheme;
@@ -43,6 +49,7 @@ export function QuranView({
   audio,
   onSelectSurah,
 }: QuranViewProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [activeSection, setActiveSection] = useState<'mushaf' | 'ayah' | 'audio' | 'favorites'>(
     'mushaf'
   );
@@ -129,6 +136,15 @@ export function QuranView({
 
   const primary = genderTheme.primaryColor;
   const secondary = genderTheme.secondaryColor;
+  const activeReciter = getLocalizedReciter(audio.reciter, lang);
+  const lastReadSurahMeta = lastRead
+    ? ALL_114_SURAHS.find((s) => s.number === lastRead.surahNumber)
+    : undefined;
+  const lastReadSurahTitle = lastRead
+    ? isEn
+      ? `Surah ${lastReadSurahMeta?.englishName ?? lastRead.surahName}`
+      : `سورة ${lastRead.surahName}`
+    : '';
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-20">
@@ -142,13 +158,20 @@ export function QuranView({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl sm:text-2xl font-bold">
-              القرآن الكريم والمكتبة الصوتية
+              {tr('القرآن الكريم والمكتبة الصوتية', 'The Holy Quran & Audio Library')}
             </h1>
             <p className="text-xs text-white/90 mt-0.5 tabular-nums">
-              114 سورة بالرسم العثماني · {QURAN_RECITERS.length} قارئاً
-              {reciterOfflineStats.totalAllCount > 0
-                ? ` · ${reciterOfflineStats.totalAllCount} سورة محفوظة بدون إنترنت`
-                : ''}
+              {isEn
+                ? `114 Surahs in Uthmani Script · ${QURAN_RECITERS.length} Reciters${
+                    reciterOfflineStats.totalAllCount > 0
+                      ? ` · ${reciterOfflineStats.totalAllCount} Surahs saved offline`
+                      : ''
+                  }`
+                : `114 سورة بالرسم العثماني · ${QURAN_RECITERS.length} قارئاً${
+                    reciterOfflineStats.totalAllCount > 0
+                      ? ` · ${reciterOfflineStats.totalAllCount} سورة محفوظة بدون إنترنت`
+                      : ''
+                  }`}
             </p>
           </div>
           {activeSection === 'audio' ? (
@@ -166,7 +189,7 @@ export function QuranView({
       {/* Primary Section Switcher: Reading vs Ayah Reflection vs Audio Library vs Favorites */}
       <div
         role="tablist"
-        aria-label="أقسام القرآن الكريم"
+        aria-label={tr('أقسام القرآن الكريم', 'Quran sections')}
         className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#EEF1F5] dark:bg-[#171B20] border border-[#E2E6EC] dark:border-[#262C34]"
       >
         <button
@@ -182,7 +205,7 @@ export function QuranView({
           style={activeSection === 'mushaf' ? { color: primary } : undefined}
         >
           <BookOpen className="h-4 w-4 shrink-0" />
-          <span>المصحف</span>
+          <span>{tr('المصحف', 'Mushaf')}</span>
         </button>
 
         <button
@@ -198,7 +221,7 @@ export function QuranView({
           style={activeSection === 'ayah' ? { color: primary } : undefined}
         >
           <Sparkles className="h-4 w-4 shrink-0" />
-          <span>آيات وتدبر</span>
+          <span>{tr('آيات وتدبر', 'Ayah Reflection')}</span>
         </button>
 
         <button
@@ -214,7 +237,7 @@ export function QuranView({
           style={activeSection === 'audio' ? { color: primary } : undefined}
         >
           <Headphones className="h-4 w-4 shrink-0" />
-          <span>الصوتيات</span>
+          <span>{tr('الصوتيات', 'Audio')}</span>
         </button>
 
         <button
@@ -230,7 +253,9 @@ export function QuranView({
           style={activeSection === 'favorites' ? { color: primary } : undefined}
         >
           <Heart className="h-4 w-4 shrink-0" />
-          <span>المفضلة ({audio.favorites.length})</span>
+          <span>
+            {tr(`المفضلة (${audio.favorites.length})`, `Favorites (${audio.favorites.length})`)}
+          </span>
         </button>
       </div>
 
@@ -252,7 +277,7 @@ export function QuranView({
           <div className="flex flex-col md:flex-row gap-3 bg-white dark:bg-[#171B20] p-4 rounded-3xl shadow-xs border border-[#E6E8EC] dark:border-[#262C34]">
             <div className="flex-1">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                اختر السورة ({SURAHS.length} سورة)
+                {isEn ? `Select Surah (${SURAHS.length} Surahs)` : `اختر السورة (${SURAHS.length} سورة)`}
               </label>
               <select
                 value={selectedAyahSurah}
@@ -266,7 +291,9 @@ export function QuranView({
               >
                 {SURAHS.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.number}. سورة {s.name} ({s.numberOfAyahs} آية)
+                    {isEn
+                      ? `${s.number}. Surah ${s.englishName} (${s.numberOfAyahs} Ayahs)`
+                      : `${s.number}. سورة ${s.name} (${s.numberOfAyahs} آية)`}
                   </option>
                 ))}
               </select>
@@ -274,7 +301,9 @@ export function QuranView({
 
             <div className="w-full md:w-32">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                رقم الآية (1 - {currentAyahSurahMeta.numberOfAyahs})
+                {isEn
+                  ? `Ayah (1 - ${currentAyahSurahMeta.numberOfAyahs})`
+                  : `رقم الآية (1 - ${currentAyahSurahMeta.numberOfAyahs})`}
               </label>
               <input
                 type="number"
@@ -307,10 +336,10 @@ export function QuranView({
                   }
                 }}
                 disabled={selectedAyahSurah === 1 && selectedAyahNumber === 1}
-                title="الآية السابقة"
+                title={tr('الآية السابقة', 'Previous Ayah')}
                 className="h-11 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold disabled:opacity-40 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
-                السابقة
+                {tr('السابقة', 'Prev')}
               </button>
 
               <button
@@ -326,10 +355,10 @@ export function QuranView({
                   }
                 }}
                 disabled={selectedAyahSurah === 114 && selectedAyahNumber === currentAyahSurahMeta.numberOfAyahs}
-                title="الآية التالية"
+                title={tr('الآية التالية', 'Next Ayah')}
                 className="h-11 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold disabled:opacity-40 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
-                التالية
+                {tr('التالية', 'Next')}
               </button>
 
               <button
@@ -344,12 +373,12 @@ export function QuranView({
                 {isContinuousPlaying ? (
                   <>
                     <Square size={16} />
-                    <span>إيقاف التلاوة</span>
+                    <span>{tr('إيقاف التلاوة', 'Stop Recitation')}</span>
                   </>
                 ) : (
                   <>
                     <PlayCircle size={16} />
-                    <span>تلاوة متواصلة</span>
+                    <span>{tr('تلاوة متواصلة', 'Continuous Play')}</span>
                   </>
                 )}
               </button>
@@ -368,7 +397,9 @@ export function QuranView({
             <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold text-center animate-pulse flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
               <span>
-                وضع التلاوة المتواصلة مفعّل: سيتم الانتقال تلقائياً للآية {selectedAyahNumber < currentAyahSurahMeta.numberOfAyahs ? selectedAyahNumber + 1 : 1} عند الانتهاء
+                {isEn
+                  ? `Continuous playback active: auto-advancing to Ayah ${selectedAyahNumber < currentAyahSurahMeta.numberOfAyahs ? selectedAyahNumber + 1 : 1} when finished`
+                  : `وضع التلاوة المتواصلة مفعّل: سيتم الانتقال تلقائياً للآية ${selectedAyahNumber < currentAyahSurahMeta.numberOfAyahs ? selectedAyahNumber + 1 : 1} عند الانتهاء`}
               </span>
             </div>
           )}
@@ -378,10 +409,10 @@ export function QuranView({
         <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 sm:p-5 space-y-3.5 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-              التلاوات المفضلة
+              {tr('التلاوات المفضلة', 'Favorite Recitations')}
             </h2>
             <span className="text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-              {audio.favorites.length} تلاوة
+              {isEn ? `${audio.favorites.length} recitations` : `${audio.favorites.length} تلاوة`}
             </span>
           </div>
 
@@ -389,10 +420,13 @@ export function QuranView({
             <div className="py-10 text-center space-y-3">
               <Heart className="h-10 w-10 mx-auto text-[#9BA4B2]" />
               <p className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-                لا توجد تلاوات محفوظة في المفضلة بعد
+                {tr('لا توجد تلاوات محفوظة في المفضلة بعد', 'No favorite recitations saved yet')}
               </p>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-                اضغط على رمز القلب بجانب أي تلاوة لحفظها والوصول إليها بسرعة لاحقاً.
+                {tr(
+                  'اضغط على رمز القلب بجانب أي تلاوة لحفظها والوصول إليها بسرعة لاحقاً.',
+                  'Tap the heart icon next to any recitation to save it for quick access later.'
+                )}
               </p>
               <button
                 type="button"
@@ -400,7 +434,7 @@ export function QuranView({
                 className="min-h-[40px] px-4 rounded-xl text-white text-xs font-bold shadow-xs"
                 style={{ backgroundColor: primary }}
               >
-                تصفح المكتبة الصوتية
+                {tr('تصفح المكتبة الصوتية', 'Browse Audio Library')}
               </button>
             </div>
           ) : (
@@ -411,6 +445,12 @@ export function QuranView({
                   audio.selectedReciterId === fav.reciterId;
                 const isPlayingFav = isActiveFav && audio.isPlaying;
                 const isBufferingFav = isActiveFav && audio.isBuffering;
+                const surahObj = ALL_114_SURAHS.find((s) => s.number === fav.surahNumber);
+                const reciterObj = QURAN_RECITERS.find((r) => r.id === fav.reciterId);
+                const displaySurah = isEn ? surahObj?.englishName ?? fav.surahName : fav.surahName;
+                const displayReciter = reciterObj
+                  ? getLocalizedReciter(reciterObj, lang).name
+                  : fav.reciterName;
 
                 return (
                   <div
@@ -431,7 +471,7 @@ export function QuranView({
                           audio.playAyah(fav.surahNumber, fav.ayahNumber, fav.reciterId);
                         }
                       }}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-right"
+                      className={`flex items-center gap-3 min-w-0 flex-1 ${isEn ? 'text-left' : 'text-right'}`}
                     >
                       <span
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
@@ -447,10 +487,12 @@ export function QuranView({
                       </span>
                       <div className="min-w-0">
                         <p className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                          سورة {fav.surahName} · آية {fav.ayahNumber}
+                          {isEn
+                            ? `Surah ${displaySurah} · Ayah ${fav.ayahNumber}`
+                            : `سورة ${displaySurah} · آية ${fav.ayahNumber}`}
                         </p>
                         <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
-                          {fav.reciterName}
+                          {displayReciter}
                         </p>
                       </div>
                     </button>
@@ -467,13 +509,17 @@ export function QuranView({
                         }}
                         className="min-h-[36px] px-2.5 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-white transition-colors whitespace-nowrap"
                       >
-                        قراءة
+                        {tr('قراءة', 'Read')}
                       </button>
 
                       <button
                         type="button"
                         onClick={() => audio.removeFavoriteRecitation(fav.id)}
-                        aria-label={`حذف تلاوة سورة ${fav.surahName} من المفضلة`}
+                        aria-label={
+                          isEn
+                            ? `Remove Surah ${displaySurah} recitation from favorites`
+                            : `حذف تلاوة سورة ${displaySurah} من المفضلة`
+                        }
                         className="flex h-9 w-9 items-center justify-center rounded-xl text-[#5B6472] hover:text-rose-500 transition-colors"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -492,10 +538,10 @@ export function QuranView({
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 sm:p-5 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                اختر القارئ
+                {tr('اختر القارئ', 'Choose Reciter')}
               </h2>
               <span className="text-xs text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-                {filteredReciters.length} قارئ
+                {isEn ? `${filteredReciters.length} reciters` : `${filteredReciters.length} قارئ`}
               </span>
             </div>
 
@@ -514,46 +560,73 @@ export function QuranView({
                     }`}
                     style={active ? { backgroundColor: primary } : undefined}
                   >
-                    {cat.label}
+                    {getReciterCategoryLabel(cat.id, lang)}
                   </button>
                 );
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {filteredReciters.map((rec) => {
-                const isSelected = audio.selectedReciterId === rec.id;
-                return (
-                  <button
-                    key={rec.id}
-                    type="button"
-                    onClick={() => audio.selectReciter(rec.id)}
-                    className={`flex items-center justify-between gap-2 rounded-2xl border p-3.5 text-right transition-all ${
-                      isSelected
-                        ? 'border-2 shadow-xs bg-[#F7F8FA] dark:bg-[#1C2128]'
-                        : 'border-[#E6E8EC] dark:border-[#262C34] bg-[#FAFBFC] dark:bg-[#12161A] hover:border-black/15'
-                    }`}
-                    style={isSelected ? { borderColor: primary } : undefined}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-display text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                        {rec.name}
-                      </p>
-                      <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] truncate mt-0.5">
-                        {rec.riwayah}
-                      </p>
-                    </div>
-                    {isSelected && (
-                      <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white"
-                        style={{ backgroundColor: primary }}
-                      >
-                        <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            {/* Reciter dropdown + active reciter badge */}
+            <div className="space-y-2.5">
+              <div className="relative">
+                <select
+                  aria-label={tr('اختيار القارئ', 'Select reciter')}
+                  value={
+                    filteredReciters.some((r) => r.id === audio.selectedReciterId)
+                      ? audio.selectedReciterId
+                      : ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      audio.selectReciter(e.target.value);
+                    }
+                  }}
+                  className={`w-full min-h-[46px] appearance-none rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#12161A] ${
+                    isEn ? 'pl-4 pr-10' : 'pr-4 pl-10'
+                  } py-2.5 font-display text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] focus:outline-none transition-all cursor-pointer`}
+                  style={{ borderColor: `${primary}55` }}
+                >
+                  {!filteredReciters.some((r) => r.id === audio.selectedReciterId) && (
+                    <option value="" disabled>
+                      {tr('— اختر قارئاً من هذه الفئة —', '— Select a reciter from this category —')}
+                    </option>
+                  )}
+                  {filteredReciters.map((rec) => {
+                    const locRec = getLocalizedReciter(rec, lang);
+                    return (
+                      <option key={rec.id} value={rec.id}>
+                        {locRec.name} — {locRec.riwayah}
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown
+                  className={`pointer-events-none absolute ${
+                    isEn ? 'right-3.5' : 'left-3.5'
+                  } top-1/2 -translate-y-1/2 h-4 w-4 text-[#5B6472] dark:text-[#9BA4B2]`}
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div
+                className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 bg-[#F7F8FA] dark:bg-[#12161A]"
+                style={{ borderColor: `${primary}40` }}
+              >
+                <div className="min-w-0">
+                  <p className="font-display text-xs sm:text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
+                    {tr('القارئ المختار:', 'Selected Reciter:')} {activeReciter.name}
+                  </p>
+                  <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
+                    {activeReciter.riwayah}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold text-white"
+                  style={{ backgroundColor: primary }}
+                >
+                  {tr('نشط', 'Active')}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -569,14 +642,20 @@ export function QuranView({
                 </div>
                 <div className="min-w-0">
                   <h2 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                    التحميل والحفظ بدون إنترنت
+                    {tr('التحميل والحفظ بدون إنترنت', 'Offline Audio Downloads')}
                   </h2>
                   <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] tabular-nums truncate">
-                    محفوظ بصوت {audio.reciter.name}: {reciterOfflineStats.count} / 114 سورة (
-                    {formatAudioBytes(reciterOfflineStats.bytes)})
-                    {reciterOfflineStats.totalAllBytes > reciterOfflineStats.bytes
-                      ? ` · الإجمالي: ${formatAudioBytes(reciterOfflineStats.totalAllBytes)}`
-                      : ''}
+                    {isEn
+                      ? `Saved for ${activeReciter.name}: ${reciterOfflineStats.count} / 114 surahs (${formatAudioBytes(reciterOfflineStats.bytes)})${
+                          reciterOfflineStats.totalAllBytes > reciterOfflineStats.bytes
+                            ? ` · Total: ${formatAudioBytes(reciterOfflineStats.totalAllBytes)}`
+                            : ''
+                        }`
+                      : `محفوظ بصوت ${activeReciter.name}: ${reciterOfflineStats.count} / 114 سورة (${formatAudioBytes(reciterOfflineStats.bytes)})${
+                          reciterOfflineStats.totalAllBytes > reciterOfflineStats.bytes
+                            ? ` · الإجمالي: ${formatAudioBytes(reciterOfflineStats.totalAllBytes)}`
+                            : ''
+                        }`}
                   </p>
                 </div>
               </div>
@@ -588,7 +667,7 @@ export function QuranView({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors self-start sm:self-auto"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>حذف محفوظات القارئ</span>
+                  <span>{tr('حذف محفوظات القارئ', "Clear reciter's downloads")}</span>
                 </button>
               )}
             </div>
@@ -599,7 +678,14 @@ export function QuranView({
                   <div className="flex items-center gap-2 min-w-0">
                     <Loader2 className="h-4 w-4 animate-spin shrink-0" style={{ color: primary }} />
                     <span className="text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                      {audio.batchDownload.label}: سورة {audio.batchDownload.currentSurahName}
+                      {audio.batchDownload.label}:{' '}
+                      {isEn
+                        ? `Surah ${
+                            ALL_114_SURAHS.find(
+                              (s) => s.number === audio.batchDownload?.currentSurahNumber
+                            )?.englishName ?? audio.batchDownload.currentSurahName
+                          }`
+                        : `سورة ${audio.batchDownload.currentSurahName}`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -609,11 +695,11 @@ export function QuranView({
                     <button
                       type="button"
                       onClick={audio.cancelBatchDownload}
-                      aria-label="إيقاف التنزيل"
+                      aria-label={tr('إيقاف التنزيل', 'Stop download')}
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-400"
                     >
                       <X className="h-3 w-3" />
-                      <span>إيقاف</span>
+                      <span>{tr('إيقاف', 'Stop')}</span>
                     </button>
                   </div>
                 </div>
@@ -641,7 +727,7 @@ export function QuranView({
                     const juzAmma = Array.from({ length: 37 }, (_, i) => 78 + i);
                     void audio.downloadSurahBatch(
                       juzAmma,
-                      'تنزيل جزء عمّ',
+                      tr('تنزيل جزء عمّ', 'Download Juz Amma'),
                       audio.selectedReciterId
                     );
                   }}
@@ -649,7 +735,7 @@ export function QuranView({
                   style={{ backgroundColor: primary }}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>تنزيل جزء عمّ (37 سورة)</span>
+                  <span>{tr('تنزيل جزء عمّ (37 سورة)', 'Download Juz Amma (37 Surahs)')}</span>
                 </button>
 
                 <button
@@ -659,7 +745,7 @@ export function QuranView({
                     const allSurahs = ALL_114_SURAHS.map((s) => s.number);
                     void audio.downloadSurahBatch(
                       allSurahs,
-                      'تنزيل القرآن كاملاً',
+                      tr('تنزيل القرآن كاملاً', 'Download Full Quran'),
                       audio.selectedReciterId
                     );
                   }}
@@ -668,8 +754,8 @@ export function QuranView({
                   <Download className="h-3.5 w-3.5" />
                   <span>
                     {reciterOfflineStats.count >= 114
-                      ? 'القرآن محفوظ كاملاً لهذا القارئ'
-                      : 'تنزيل القرآن كاملاً (114 سورة)'}
+                      ? tr('القرآن محفوظ كاملاً لهذا القارئ', 'Full Quran saved for this reciter')
+                      : tr('تنزيل القرآن كاملاً (114 سورة)', 'Download Full Quran (114 Surahs)')}
                   </span>
                 </button>
               </div>
@@ -680,13 +766,22 @@ export function QuranView({
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 sm:p-5 space-y-3.5 shadow-xs">
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
-                <Search className="h-4 w-4 text-[#7E8796] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                <Search
+                  className={`h-4 w-4 text-[#7E8796] absolute ${
+                    isEn ? 'left-3.5' : 'right-3.5'
+                  } top-1/2 -translate-y-1/2`}
+                />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ابحث عن سورة للاستماع أو التنزيل..."
-                  className="w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-10 pl-4 text-sm focus:outline-none focus:ring-2"
+                  placeholder={tr(
+                    'ابحث عن سورة للاستماع أو التنزيل...',
+                    'Search for a surah to listen or download...'
+                  )}
+                  className={`w-full min-h-[44px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${
+                    isEn ? 'pl-10 pr-4' : 'pr-10 pl-4'
+                  } text-sm focus:outline-none focus:ring-2`}
                   style={{ '--tw-ring-color': primary } as React.CSSProperties}
                 />
               </div>
@@ -703,15 +798,23 @@ export function QuranView({
                 style={onlyOfflineAudio ? { backgroundColor: primary } : undefined}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                <span>المحفوظة فقط ({reciterOfflineStats.count})</span>
+                <span>
+                  {tr(
+                    `المحفوظة فقط (${reciterOfflineStats.count})`,
+                    `Downloaded only (${reciterOfflineStats.count})`
+                  )}
+                </span>
               </button>
             </div>
 
             {filteredSurahs.length === 0 ? (
               <p className="text-xs text-center text-[#5B6472] dark:text-[#9BA4B2] py-6">
                 {onlyOfflineAudio
-                  ? 'لا توجد سور محفوظة بدون إنترنت لهذا القارئ بعد. أوقف الفلتر واضغط على زر التنزيل لحفظ أي سورة.'
-                  : 'لم يتم العثور على سورة مطابقة للبحث.'}
+                  ? tr(
+                      'لا توجد سور محفوظة بدون إنترنت لهذا القارئ بعد. أوقف الفلتر واضغط على زر التنزيل لحفظ أي سورة.',
+                      'No offline surahs saved for this reciter yet. Turn off the filter and tap download to save any surah.'
+                    )
+                  : tr('لم يتم العثور على سورة مطابقة للبحث.', 'No matching surah found.')}
               </p>
             ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -731,6 +834,7 @@ export function QuranView({
                   surah.number,
                   audio.selectedReciterId
                 );
+                const surahDisplay = isEn ? surah.englishName : surah.name;
 
                 return (
                   <div
@@ -745,7 +849,7 @@ export function QuranView({
                     <button
                       type="button"
                       onClick={() => audio.togglePlayPause(surah.number)}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-right"
+                      className={`flex items-center gap-3 min-w-0 flex-1 ${isEn ? 'text-left' : 'text-right'}`}
                     >
                       <span
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
@@ -762,17 +866,21 @@ export function QuranView({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <p className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                            {surah.number}. سورة {surah.name}
+                            {isEn
+                              ? `${surah.number}. Surah ${surah.englishName}`
+                              : `${surah.number}. سورة ${surah.name}`}
                           </p>
                           {offlineMeta && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                               <CheckCircle2 className="h-2.5 w-2.5" />
-                              <span>محفوظة</span>
+                              <span>{tr('محفوظة', 'Saved')}</span>
                             </span>
                           )}
                         </div>
                         <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] tabular-nums truncate">
-                          {surah.numberOfAyahs} آية · {audio.reciter.name}
+                          {isEn
+                            ? `${surah.numberOfAyahs} Ayahs · ${activeReciter.name}`
+                            : `${surah.numberOfAyahs} آية · ${activeReciter.name}`}
                           {offlineMeta ? ` · ${formatAudioBytes(offlineMeta.totalBytes)}` : ''}
                         </p>
                       </div>
@@ -792,17 +900,17 @@ export function QuranView({
                         }}
                         aria-label={
                           isDownloading
-                            ? `إلغاء تنزيل سورة ${surah.name}`
+                            ? tr(`إلغاء تنزيل سورة ${surahDisplay}`, `Cancel downloading Surah ${surahDisplay}`)
                             : offlineMeta
-                            ? `حذف سورة ${surah.name} من المحفوظات`
-                            : `تنزيل سورة ${surah.name} بدون إنترنت`
+                            ? tr(`حذف سورة ${surahDisplay} من المحفوظات`, `Delete Surah ${surahDisplay} from offline downloads`)
+                            : tr(`تنزيل سورة ${surahDisplay} بدون إنترنت`, `Download Surah ${surahDisplay} offline`)
                         }
                         title={
                           isDownloading
-                            ? `جاري التنزيل ${dlProgress}%`
+                            ? tr(`جاري التنزيل ${dlProgress}%`, `Downloading ${dlProgress}%`)
                             : offlineMeta
-                            ? 'محفوظة بدون إنترنت (اضغط للحذف)'
-                            : 'تنزيل للاستماع بدون إنترنت'
+                            ? tr('محفوظة بدون إنترنت (اضغط للحذف)', 'Saved offline (tap to delete)')
+                            : tr('تنزيل للاستماع بدون إنترنت', 'Download for offline playback')
                         }
                         className={`flex h-9 min-w-[36px] px-2 items-center justify-center gap-1 rounded-xl border text-[11px] font-bold transition-colors ${
                           isDownloading
@@ -833,7 +941,11 @@ export function QuranView({
                             1
                           )
                         }
-                        aria-label={isFav ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
+                        aria-label={
+                          isFav
+                            ? tr('إزالة من المفضلة', 'Remove from favorites')
+                            : tr('حفظ في المفضلة', 'Save to favorites')
+                        }
                         className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
                           isFav
                             ? 'bg-rose-500 text-white border-transparent'
@@ -846,10 +958,10 @@ export function QuranView({
                       <button
                         type="button"
                         onClick={() => onSelectSurah(surah)}
-                        aria-label={`قراءة سورة ${surah.name}`}
+                        aria-label={tr(`قراءة سورة ${surahDisplay}`, `Read Surah ${surahDisplay}`)}
                         className="min-h-[36px] px-3 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] hover:text-[#181D24] dark:hover:text-white transition-colors whitespace-nowrap"
                       >
-                        قراءة
+                        {tr('قراءة', 'Read')}
                       </button>
                     </div>
                   </div>
@@ -878,10 +990,12 @@ export function QuranView({
                 </div>
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold text-[#5B6472] dark:text-[#9BA4B2]">
-                    آخر موضع قراءة
+                    {tr('آخر موضع قراءة', 'Last Read Position')}
                   </span>
                   <h3 className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                    سورة {lastRead.surahName} — آية {lastRead.ayahNumber}
+                    {isEn
+                      ? `${lastReadSurahTitle} — Ayah ${lastRead.ayahNumber}`
+                      : `${lastReadSurahTitle} — آية ${lastRead.ayahNumber}`}
                   </h3>
                 </div>
               </div>
@@ -897,8 +1011,12 @@ export function QuranView({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-xl text-white text-xs font-bold shrink-0 whitespace-nowrap"
                 style={{ backgroundColor: primary }}
               >
-                <span>متابعة</span>
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>{tr('متابعة', 'Resume')}</span>
+                {isEn ? (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                )}
               </button>
             </motion.div>
           )}
@@ -906,13 +1024,22 @@ export function QuranView({
           {/* Search & Filter Bar */}
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-4 sm:p-5 space-y-3.5 shadow-xs">
             <div className="relative">
-              <Search className="h-5 w-5 text-[#7E8796] absolute right-4 top-1/2 -translate-y-1/2" />
+              <Search
+                className={`h-5 w-5 text-[#7E8796] absolute ${
+                  isEn ? 'left-4' : 'right-4'
+                } top-1/2 -translate-y-1/2`}
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث باسم السورة أو رقمها (مثال: البقرة، الكهف، يس، 18)..."
-                className="w-full min-h-[46px] rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] pr-12 pl-4 text-sm focus:outline-none focus:ring-2"
+                placeholder={tr(
+                  'ابحث باسم السورة أو رقمها (مثال: البقرة، الكهف، يس، 18)...',
+                  'Search by surah name or number (e.g., Al-Baqarah, Al-Kahf, 18)...'
+                )}
+                className={`w-full min-h-[46px] rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] ${
+                  isEn ? 'pl-12 pr-4' : 'pr-12 pl-4'
+                } text-sm focus:outline-none focus:ring-2`}
                 style={{ '--tw-ring-color': primary } as React.CSSProperties}
               />
             </div>
@@ -920,14 +1047,26 @@ export function QuranView({
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
-                  { id: 'ALL', label: `كل السور (${ALL_114_SURAHS.length})` },
+                  {
+                    id: 'ALL',
+                    label: tr(
+                      `كل السور (${ALL_114_SURAHS.length})`,
+                      `All Surahs (${ALL_114_SURAHS.length})`
+                    ),
+                  },
                   {
                     id: 'Meccan',
-                    label: `المكية (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Meccan').length})`,
+                    label: tr(
+                      `المكية (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Meccan').length})`,
+                      `Meccan (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Meccan').length})`
+                    ),
                   },
                   {
                     id: 'Medinan',
-                    label: `المدنية (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Medinan').length})`,
+                    label: tr(
+                      `المدنية (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Medinan').length})`,
+                      `Medinan (${ALL_114_SURAHS.filter((s) => s.revelationType === 'Medinan').length})`
+                    ),
                   },
                 ] as const
               ).map((tab) => {
@@ -959,6 +1098,7 @@ export function QuranView({
               const isBufferingHere =
                 audio.playingSurahNumber === surah.number && audio.isBuffering;
               const isOfflineReady = audio.isSurahOffline(surah.number, audio.selectedReciterId);
+              const surahDisplay = isEn ? surah.englishName : surah.name;
 
               return (
                 <div
@@ -968,7 +1108,7 @@ export function QuranView({
                   <button
                     type="button"
                     onClick={() => onSelectSurah(surah)}
-                    className="flex items-center gap-3 min-w-0 flex-1 text-right"
+                    className={`flex items-center gap-3 min-w-0 flex-1 ${isEn ? 'text-left' : 'text-right'}`}
                   >
                     <div
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-mono text-sm font-bold border border-[#E6E8EC] dark:border-[#262C34] tabular-nums"
@@ -982,11 +1122,11 @@ export function QuranView({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <h3 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                          سورة {surah.name}
+                          {isEn ? `Surah ${surah.englishName}` : `سورة ${surah.name}`}
                         </h3>
                         {isOfflineReady && (
                           <span
-                            title="محفوظة صوتياً بدون إنترنت"
+                            title={tr('محفوظة صوتياً بدون إنترنت', 'Saved offline')}
                             className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                           >
                             <CheckCircle2 className="h-3 w-3" />
@@ -994,8 +1134,9 @@ export function QuranView({
                         )}
                       </div>
                       <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] mt-0.5 tabular-nums truncate">
-                        {surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} ·{' '}
-                        {surah.numberOfAyahs} آية
+                        {isEn
+                          ? `${surah.revelationType} · ${surah.numberOfAyahs} Ayahs`
+                          : `${surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · ${surah.numberOfAyahs} آية`}
                       </p>
                     </div>
                   </button>
@@ -1005,10 +1146,13 @@ export function QuranView({
                     onClick={() => audio.togglePlayPause(surah.number)}
                     aria-label={
                       isPlayingHere
-                        ? `إيقاف سورة ${surah.name}`
-                        : `الاستماع إلى سورة ${surah.name}`
+                        ? tr(`إيقاف سورة ${surahDisplay}`, `Pause Surah ${surahDisplay}`)
+                        : tr(`الاستماع إلى سورة ${surahDisplay}`, `Listen to Surah ${surahDisplay}`)
                     }
-                    title={`استماع بصوت ${audio.reciter.name}`}
+                    title={tr(
+                      `استماع بصوت ${activeReciter.name}`,
+                      `Listen recited by ${activeReciter.name}`
+                    )}
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                       isPlayingHere
                         ? 'text-white border-transparent shadow-xs'

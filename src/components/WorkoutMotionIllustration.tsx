@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { MuscleGroup, WorkoutLibrary } from '../types/routine';
-import { WORKOUT_LIBRARY_META } from '../data/fitnessData';
+import { getWorkoutLibraryMeta } from '../data/fitnessData';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export type IllustrationSize = 'sm' | 'card' | 'banner' | 'hero';
 
@@ -27,9 +28,10 @@ export function WorkoutMotionIllustration({
   paused = false,
   className = '',
 }: WorkoutMotionIllustrationProps) {
+  const { lang } = useLanguage();
   const prefersReduced = useReducedMotion();
   const animateMotion = !paused && !prefersReduced;
-  const libMeta = WORKOUT_LIBRARY_META[library];
+  const libMeta = getWorkoutLibraryMeta(library, lang);
 
   const showLabel = size === 'card' || size === 'hero';
 

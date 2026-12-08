@@ -15,10 +15,11 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ALL_114_SURAHS } from '../data/quranData';
-import { QURAN_RECITERS } from '../data/quranAudioData';
+import { QURAN_RECITERS, getLocalizedReciter } from '../data/quranAudioData';
 import { QuranAudioController, formatAudioTime } from '../hooks/useQuranAudio';
 import { SurahMeta } from '../types/quran';
 import { formatAudioBytes, makeSurahManifestKey } from '../utils/quranOfflineStorage';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface QuranAudioPlayerProps {
   audio: QuranAudioController;
@@ -35,11 +36,13 @@ export function QuranAudioPlayer({
   compact = false,
   onOpenSurah,
 }: QuranAudioPlayerProps) {
+  const { lang, isEn, tr } = useLanguage();
   const [showFavoritesList, setShowFavoritesList] = useState(false);
 
   const activeSurahNumber = audio.playingSurahNumber ?? defaultSurahNumber;
   const activeSurah =
     ALL_114_SURAHS.find((s) => s.number === activeSurahNumber) ?? ALL_114_SURAHS[0];
+  const activeReciter = getLocalizedReciter(audio.reciter, lang);
 
   const isThisSurahLoaded = audio.playingSurahNumber === activeSurahNumber;
   const isPlayingCurrent = isThisSurahLoaded && audio.isPlaying;
@@ -73,32 +76,35 @@ export function QuranAudioPlayer({
           </div>
           <div className="min-w-0">
             <h3 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8] truncate tabular-nums">
-              سورة {activeSurah.name}
+              {isEn ? `Surah ${activeSurah.englishName}` : `سورة ${activeSurah.name}`}
               {isThisSurahLoaded && (
                 <span style={{ color: primaryColor }}>
                   {' '}
-                  · آية {activeAyah} / {activeSurah.numberOfAyahs}
+                  · {tr('آية', 'Ayah')} {activeAyah} / {activeSurah.numberOfAyahs}
                 </span>
               )}
             </h3>
             <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
-              {audio.reciter.name} · {audio.reciter.riwayah}
+              {activeReciter.name} · {activeReciter.riwayah}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <select
-            aria-label="اختيار القارئ"
+            aria-label={tr('اختيار القارئ', 'Select reciter')}
             value={audio.selectedReciterId}
             onChange={(e) => audio.selectReciter(e.target.value)}
             className="min-h-[40px] flex-1 sm:flex-initial rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#12161A] px-3 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] focus:outline-none max-w-full sm:max-w-[210px]"
           >
-            {QURAN_RECITERS.map((rec) => (
-              <option key={rec.id} value={rec.id}>
-                {rec.name}
-              </option>
-            ))}
+            {QURAN_RECITERS.map((rec) => {
+              const locRec = getLocalizedReciter(rec, lang);
+              return (
+                <option key={rec.id} value={rec.id}>
+                  {locRec.name}
+                </option>
+              );
+            })}
           </select>
 
           <button
@@ -114,17 +120,23 @@ export function QuranAudioPlayer({
             }}
             aria-label={
               isDownloadingActive
-                ? 'إلغاء تنزيل السورة'
+                ? tr('إلغاء تنزيل السورة', 'Cancel surah download')
                 : offlineMeta
-                ? 'محفوظة بدون إنترنت (اضغط لحذف التنزيل)'
-                : 'تنزيل السورة للاستماع بدون إنترنت'
+                ? tr('محفوظة بدون إنترنت (اضغط لحذف التنزيل)', 'Saved offline (tap to delete)')
+                : tr('تنزيل السورة للاستماع بدون إنترنت', 'Download surah for offline listening')
             }
             title={
               isDownloadingActive
-                ? `جاري التنزيل ${activeDownloadPercent}% — اضغط للإلغاء`
+                ? tr(
+                    `جاري التنزيل ${activeDownloadPercent}% — اضغط للإلغاء`,
+                    `Downloading ${activeDownloadPercent}% — tap to cancel`
+                  )
                 : offlineMeta
-                ? `محفوظة (${formatAudioBytes(offlineMeta.totalBytes)}) — اضغط للحذف`
-                : 'تنزيل السورة للاستماع بدون إنترنت'
+                ? tr(
+                    `محفوظة (${formatAudioBytes(offlineMeta.totalBytes)}) — اضغط للحذف`,
+                    `Saved (${formatAudioBytes(offlineMeta.totalBytes)}) — tap to delete`
+                  )
+                : tr('تنزيل السورة للاستماع بدون إنترنت', 'Download surah for offline listening')
             }
             className={`flex h-10 min-w-[40px] px-2.5 shrink-0 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors ${
               isDownloadingActive
@@ -142,12 +154,12 @@ export function QuranAudioPlayer({
             ) : offlineMeta ? (
               <>
                 <CheckCircle2 className="h-4 w-4" />
-                <span className="hidden sm:inline">محفوظة</span>
+                <span className="hidden sm:inline">{tr('محفوظة', 'Saved')}</span>
               </>
             ) : (
               <>
                 <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">حفظ</span>
+                <span className="hidden sm:inline">{tr('حفظ', 'Save')}</span>
               </>
             )}
           </button>
@@ -161,9 +173,17 @@ export function QuranAudioPlayer({
                 activeAyah
               )
             }
-            aria-label={isSavedFavorite ? 'إزالة من التلاوات المفضلة' : 'حفظ في التلاوات المفضلة'}
+            aria-label={
+              isSavedFavorite
+                ? tr('إزالة من التلاوات المفضلة', 'Remove from favorite recitations')
+                : tr('حفظ في التلاوات المفضلة', 'Save to favorite recitations')
+            }
             aria-pressed={isSavedFavorite}
-            title={isSavedFavorite ? 'محفوظة في المفضلة' : 'حفظ التلاوة في المفضلة'}
+            title={
+              isSavedFavorite
+                ? tr('محفوظة في المفضلة', 'Saved in favorites')
+                : tr('حفظ التلاوة في المفضلة', 'Save recitation to favorites')
+            }
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
               isSavedFavorite
                 ? 'bg-rose-500 text-white border-transparent shadow-xs'
@@ -180,7 +200,7 @@ export function QuranAudioPlayer({
         <input
           type="range"
           dir="ltr"
-          aria-label="شريط تقدم التلاوة"
+          aria-label={tr('شريط تقدم التلاوة', 'Recitation progress bar')}
           min={0}
           max={totalSec > 0 ? totalSec : 100}
           value={totalSec > 0 ? Math.min(currentSec, totalSec) : 0}
@@ -201,7 +221,7 @@ export function QuranAudioPlayer({
           <button
             type="button"
             onClick={audio.cyclePlaybackRate}
-            aria-label="سرعة التلاوة"
+            aria-label={tr('سرعة التلاوة', 'Playback speed')}
             className="min-h-[38px] min-w-[44px] px-2.5 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#12161A] text-xs font-mono font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums hover:bg-black/5 transition-colors"
           >
             {audio.playbackRate}x
@@ -210,7 +230,7 @@ export function QuranAudioPlayer({
           <button
             type="button"
             onClick={audio.toggleRepeat}
-            aria-label="تكرار السورة"
+            aria-label={tr('تكرار السورة', 'Repeat surah')}
             aria-pressed={audio.repeatSurah}
             className={`flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-colors ${
               audio.repeatSurah
@@ -234,16 +254,24 @@ export function QuranAudioPlayer({
                 : activeSurahNumber <= 1)
             }
             onClick={audio.prevAyah}
-            aria-label={audio.isAyahSyncMode ? 'الآية السابقة' : 'السورة السابقة'}
+            aria-label={
+              audio.isAyahSyncMode
+                ? tr('الآية السابقة', 'Previous ayah')
+                : tr('السورة السابقة', 'Previous surah')
+            }
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F8FA] dark:bg-[#12161A] border border-[#DCE0E6] dark:border-[#2F3742] text-[#181D24] dark:text-[#F1F4F8] disabled:opacity-40 hover:bg-black/5 transition-colors"
           >
-            <SkipForward className="h-4 w-4" />
+            {isEn ? <SkipBack className="h-4 w-4" /> : <SkipForward className="h-4 w-4" />}
           </button>
 
           <button
             type="button"
             onClick={() => audio.togglePlayPause(activeSurahNumber)}
-            aria-label={isPlayingCurrent ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
+            aria-label={
+              isPlayingCurrent
+                ? tr('إيقاف مؤقت', 'Pause')
+                : tr('تشغيل التلاوة', 'Play recitation')
+            }
             className="flex h-11 min-w-[44px] px-4 items-center justify-center gap-2 rounded-2xl text-white text-xs font-bold shadow-sm hover:opacity-95 active:scale-95 transition-all whitespace-nowrap shrink-0"
             style={{ backgroundColor: primaryColor }}
           >
@@ -255,7 +283,11 @@ export function QuranAudioPlayer({
               <Play className="h-4 w-4" />
             )}
             <span>
-              {isBufferingCurrent ? 'جاري التحميل' : isPlayingCurrent ? 'إيقاف' : 'استماع'}
+              {isBufferingCurrent
+                ? tr('جاري التحميل', 'Loading')
+                : isPlayingCurrent
+                ? tr('إيقاف', 'Pause')
+                : tr('استماع', 'Listen')}
             </span>
           </button>
 
@@ -268,10 +300,14 @@ export function QuranAudioPlayer({
                 : activeSurahNumber >= 114)
             }
             onClick={audio.nextAyah}
-            aria-label={audio.isAyahSyncMode ? 'الآية التالية' : 'السورة التالية'}
+            aria-label={
+              audio.isAyahSyncMode
+                ? tr('الآية التالية', 'Next ayah')
+                : tr('السورة التالية', 'Next surah')
+            }
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F8FA] dark:bg-[#12161A] border border-[#DCE0E6] dark:border-[#2F3742] text-[#181D24] dark:text-[#F1F4F8] disabled:opacity-40 hover:bg-black/5 transition-colors"
           >
-            <SkipBack className="h-4 w-4" />
+            {isEn ? <SkipForward className="h-4 w-4" /> : <SkipBack className="h-4 w-4" />}
           </button>
         </div>
 
@@ -279,7 +315,7 @@ export function QuranAudioPlayer({
           type="button"
           disabled={!audio.playingSurahNumber}
           onClick={audio.stopAudio}
-          aria-label="إيقاف التلاوة"
+          aria-label={tr('إيقاف التلاوة', 'Stop recitation')}
           className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#12161A] text-[#5B6472] dark:text-[#9BA4B2] disabled:opacity-35 hover:text-rose-500 transition-colors"
         >
           <Square className="h-3.5 w-3.5" />
@@ -291,11 +327,14 @@ export function QuranAudioPlayer({
         {audio.isPlayingOffline && isThisSurahLoaded ? (
           <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
             <HardDrive className="h-3.5 w-3.5" />
-            <span>يعمل الآن من الحفظ المحلي (بدون إنترنت)</span>
+            <span>{tr('يعمل الآن من الحفظ المحلي (بدون إنترنت)', 'Playing from offline local storage')}</span>
           </p>
         ) : !compact && audio.isAyahSyncMode ? (
           <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
-            التظليل التلقائي متزامن آيةً بآية أثناء الاستماع.
+            {tr(
+              'التظليل التلقائي متزامن آيةً بآية أثناء الاستماع.',
+              'Auto-highlighting syncs ayah by ayah while listening.'
+            )}
           </p>
         ) : (
           <span />
@@ -311,8 +350,8 @@ export function QuranAudioPlayer({
             <Heart className="h-3.5 w-3.5 fill-current" />
             <span>
               {showFavoritesList
-                ? 'إخفاء المفضلة'
-                : `التلاوات المفضلة (${audio.favorites.length})`}
+                ? tr('إخفاء المفضلة', 'Hide favorites')
+                : tr(`التلاوات المفضلة (${audio.favorites.length})`, `Favorites (${audio.favorites.length})`)}
             </span>
           </button>
         )}
@@ -326,6 +365,13 @@ export function QuranAudioPlayer({
               audio.playingSurahNumber === fav.surahNumber &&
               audio.selectedReciterId === fav.reciterId &&
               audio.isPlaying;
+            const surahObj = ALL_114_SURAHS.find((s) => s.number === fav.surahNumber);
+            const reciterObj = QURAN_RECITERS.find((r) => r.id === fav.reciterId);
+            const displaySurah = isEn ? surahObj?.englishName ?? fav.surahName : fav.surahName;
+            const displayReciter = reciterObj
+              ? getLocalizedReciter(reciterObj, lang).name
+              : fav.reciterName;
+
             return (
               <div
                 key={fav.id}
@@ -340,7 +386,7 @@ export function QuranAudioPlayer({
                       if (target) onOpenSurah(target);
                     }
                   }}
-                  className="flex items-center gap-2.5 min-w-0 flex-1 text-right"
+                  className={`flex items-center gap-2.5 min-w-0 flex-1 ${isEn ? 'text-left' : 'text-right'}`}
                 >
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
@@ -354,10 +400,12 @@ export function QuranAudioPlayer({
                   </span>
                   <div className="min-w-0">
                     <p className="font-display text-xs font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                      سورة {fav.surahName} · آية {fav.ayahNumber}
+                      {isEn
+                        ? `Surah ${displaySurah} · Ayah ${fav.ayahNumber}`
+                        : `سورة ${displaySurah} · آية ${fav.ayahNumber}`}
                     </p>
                     <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] truncate">
-                      {fav.reciterName}
+                      {displayReciter}
                     </p>
                   </div>
                 </button>
@@ -365,7 +413,7 @@ export function QuranAudioPlayer({
                 <button
                   type="button"
                   onClick={() => audio.removeFavoriteRecitation(fav.id)}
-                  aria-label="حذف من المفضلة"
+                  aria-label={tr('حذف من المفضلة', 'Remove from favorites')}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#5B6472] hover:text-rose-500 transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

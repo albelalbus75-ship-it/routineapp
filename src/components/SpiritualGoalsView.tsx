@@ -10,7 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 import { SpiritualGoal } from '../types/spiritual';
+import { emitSaveToast } from '../utils/saveToast';
 
 interface SpiritualGoalsViewProps {
   genderTheme: GenderTheme;
@@ -20,12 +22,19 @@ const GOALS_STORAGE_KEY = 'routineher_spiritual_goals';
 
 const GOAL_TYPE_META: Record<
   SpiritualGoal['type'],
-  { label: string; emoji: string; defaultUnit: string }
+  { label: string; enLabel: string; emoji: string; defaultUnit: string; enDefaultUnit: string }
 > = {
-  PRAYER: { label: 'الصلاة والعبادات', emoji: '🕌', defaultUnit: 'يوم' },
-  QURAN_READING: { label: 'قراءة القرآن', emoji: '📖', defaultUnit: 'صفحة' },
-  DHIKR: { label: 'الأذكار والاستغفار', emoji: '📿', defaultUnit: 'مرة' },
-  FASTING: { label: 'الصيام', emoji: '🌙', defaultUnit: 'يوم' },
+  PRAYER: { label: 'الصلاة والعبادات', enLabel: 'Prayer & Worship', emoji: '🕌', defaultUnit: 'يوم', enDefaultUnit: 'days' },
+  QURAN_READING: { label: 'قراءة القرآن', enLabel: 'Quran Reading', emoji: '📖', defaultUnit: 'صفحة', enDefaultUnit: 'pages' },
+  DHIKR: { label: 'الأذكار والاستغفار', enLabel: 'Dhikr & Istighfar', emoji: '📿', defaultUnit: 'مرة', enDefaultUnit: 'times' },
+  FASTING: { label: 'الصيام', enLabel: 'Fasting', emoji: '🌙', defaultUnit: 'يوم', enDefaultUnit: 'days' },
+};
+
+const DEFAULT_GOAL_EN: Record<string, { title: string; unit: string }> = {
+  'goal-1': { title: 'Fajr Prayer on Time (30 Days)', unit: 'days' },
+  'goal-2': { title: 'Complete Reading the Quran in 30 Days', unit: 'pages' },
+  'goal-3': { title: '100 Daily Istighfar', unit: 'times' },
+  'goal-4': { title: 'Fasting White Days, Mondays & Thursdays', unit: 'days' },
 };
 
 const DEFAULT_GOALS: SpiritualGoal[] = [
@@ -68,6 +77,7 @@ const DEFAULT_GOALS: SpiritualGoal[] = [
 ];
 
 export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
+  const { isEn, tr } = useLanguage();
   const [goals, setGoals] = useState<SpiritualGoal[]>(() => {
     try {
       const saved = localStorage.getItem(GOALS_STORAGE_KEY);
@@ -84,7 +94,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
   const [title, setTitle] = useState('');
   const [type, setType] = useState<SpiritualGoal['type']>('DHIKR');
   const [targetValue, setTargetValue] = useState(30);
-  const [unit, setUnit] = useState('مرة');
+  const [unit, setUnit] = useState(() => (isEn ? 'times' : 'مرة'));
 
   const primary = genderTheme.primaryColor;
   const secondary = genderTheme.secondaryColor;
@@ -94,6 +104,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
     try {
       localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(updated));
     } catch {}
+    emitSaveToast('goal');
   };
 
   const handleAdjustProgress = (id: string, delta: number) => {
@@ -122,20 +133,21 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
 
   const handleTypeChange = (nextType: SpiritualGoal['type']) => {
     setType(nextType);
-    setUnit(GOAL_TYPE_META[nextType].defaultUnit);
+    setUnit(isEn ? GOAL_TYPE_META[nextType].enDefaultUnit : GOAL_TYPE_META[nextType].defaultUnit);
   };
 
   const handleAddGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
+    const fallbackUnit = isEn ? GOAL_TYPE_META[type].enDefaultUnit : GOAL_TYPE_META[type].defaultUnit;
     const newGoal: SpiritualGoal = {
       id: `goal-${Date.now()}`,
       title: title.trim(),
       type,
       targetValue: Math.max(1, Number(targetValue) || 10),
       currentValue: 0,
-      unit: unit.trim() || GOAL_TYPE_META[type].defaultUnit,
+      unit: unit.trim() || fallbackUnit,
       isCompleted: false,
     };
 
@@ -172,13 +184,16 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
       {/* Compact Page Title & Add Button */}
       <div className="flex items-center justify-between">
         <h1 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          الأهداف الإيمانية 🎯
+          {tr('الأهداف الإيمانية 🎯', 'Spiritual Goals 🎯')}
         </h1>
 
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
-          aria-label="هدف جديد"
+          onClick={() => {
+            setUnit(isEn ? GOAL_TYPE_META[type].enDefaultUnit : GOAL_TYPE_META[type].defaultUnit);
+            setModalOpen(true);
+          }}
+          aria-label={tr('هدف جديد', 'New goal')}
           className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm hover:opacity-95 transition-opacity"
           style={{ backgroundColor: primary }}
         >
@@ -196,15 +211,15 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl bg-white/15 backdrop-blur-md py-2 px-1.5 text-center border border-white/20">
             <span className="block font-mono text-lg font-extrabold leading-tight">{stats.total}</span>
-            <span className="text-[10px] text-white/90">الأهداف</span>
+            <span className="text-[10px] text-white/90">{tr('الأهداف', 'Goals')}</span>
           </div>
           <div className="rounded-xl bg-white/15 backdrop-blur-md py-2 px-1.5 text-center border border-white/20">
             <span className="block font-mono text-lg font-extrabold leading-tight">{stats.completed}</span>
-            <span className="text-[10px] text-white/90">مكتملة</span>
+            <span className="text-[10px] text-white/90">{tr('مكتملة', 'Completed')}</span>
           </div>
           <div className="rounded-xl bg-white/15 backdrop-blur-md py-2 px-1.5 text-center border border-white/20">
             <span className="block font-mono text-lg font-extrabold leading-tight">{stats.avgProgress}%</span>
-            <span className="text-[10px] text-white/90">الإنجاز</span>
+            <span className="text-[10px] text-white/90">{tr('الإنجاز', 'Progress')}</span>
           </div>
         </div>
       </section>
@@ -221,7 +236,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
           }`}
           style={filterType === 'ALL' ? { backgroundColor: primary } : undefined}
         >
-          الكل ({goals.length})
+          {tr('الكل', 'All')} ({goals.length})
         </button>
         {(Object.keys(GOAL_TYPE_META) as SpiritualGoal['type'][]).map((key) => {
           const meta = GOAL_TYPE_META[key];
@@ -238,7 +253,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
               }`}
               style={active ? { backgroundColor: primary } : undefined}
             >
-              {meta.emoji} {meta.label}
+              {meta.emoji} {isEn ? meta.enLabel : meta.label}
             </button>
           );
         })}
@@ -250,7 +265,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
           <div className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-12 text-center space-y-3">
             <Target className="h-10 w-10 mx-auto text-[#7E8796]" />
             <p className="text-sm font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              لا توجد أهداف في هذا التصنيف حالياً
+              {tr('لا توجد أهداف في هذا التصنيف حالياً', 'No goals in this category yet')}
             </p>
             <button
               type="button"
@@ -258,7 +273,11 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
               className="text-xs font-bold underline"
               style={{ color: primary }}
             >
-              {genderTheme.gender === 'female' ? 'أضيفي هدفكِ الأول الآن' : 'أضف هدفك الأول الآن'}
+              {isEn
+                ? 'Add your first goal now'
+                : genderTheme.gender === 'female'
+                ? 'أضيفي هدفكِ الأول الآن'
+                : 'أضف هدفك الأول الآن'}
             </button>
           </div>
         ) : (
@@ -266,6 +285,9 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
             const progress = Math.min(1, goal.currentValue / Math.max(1, goal.targetValue));
             const meta = GOAL_TYPE_META[goal.type];
             const stepBig = goal.targetValue >= 100 ? 10 : 5;
+            const enPreset = DEFAULT_GOAL_EN[goal.id];
+            const displayTitle = isEn && enPreset ? enPreset.title : goal.title;
+            const displayUnit = isEn && enPreset ? enPreset.unit : goal.unit;
 
             return (
               <motion.div
@@ -281,10 +303,10 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                       style={{ backgroundColor: `${primary}1A`, color: primary }}
                     >
                       <span>{meta.emoji}</span>
-                      <span>{meta.label}</span>
+                      <span>{isEn ? meta.enLabel : meta.label}</span>
                     </span>
                     <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                      {goal.title}
+                      {displayTitle}
                     </h3>
                   </div>
 
@@ -292,15 +314,15 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                     {goal.isCompleted && (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-500/15 px-3 py-1 rounded-xl">
                         <CheckCircle2 className="h-4 w-4" />
-                        مكتمل
+                        {tr('مكتمل', 'Completed')}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => handleResetGoal(goal.id)}
                       className="flex h-9 w-9 items-center justify-center rounded-xl text-[#5B6472] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                      title="تصفير التقدم"
-                      aria-label="تصفير التقدم"
+                      title={tr('تصفير التقدم', 'Reset progress')}
+                      aria-label={tr('تصفير التقدم', 'Reset progress')}
                     >
                       <RotateCcw className="h-4 w-4" />
                     </button>
@@ -308,8 +330,8 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                       type="button"
                       onClick={() => handleDelete(goal.id)}
                       className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors"
-                      title="حذف الهدف"
-                      aria-label="حذف الهدف"
+                      title={tr('حذف الهدف', 'Delete goal')}
+                      aria-label={tr('حذف الهدف', 'Delete goal')}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -320,11 +342,11 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span className="text-[#5B6472] dark:text-[#9BA4B2]">
-                      التقدم:{' '}
+                      {tr('التقدم:', 'Progress:')}{' '}
                       <strong className="text-[#181D24] dark:text-white">
                         {goal.currentValue}
                       </strong>{' '}
-                      / {goal.targetValue} {goal.unit}
+                      / {goal.targetValue} {displayUnit}
                     </span>
                     <span className="font-bold" style={{ color: primary }}>
                       {Math.round(progress * 100)}%
@@ -350,7 +372,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                     className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] disabled:opacity-40 hover:bg-black/5 transition-colors"
                   >
                     <Minus className="h-3.5 w-3.5" />
-                    <span>تراجع</span>
+                    <span>{tr('تراجع', 'Undo')}</span>
                   </button>
 
                   {!goal.isCompleted && (
@@ -377,7 +399,7 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                         style={{ backgroundColor: primary }}
                       >
                         <Plus className="h-4 w-4" />
-                        <span>تسجيل إنجاز (+1)</span>
+                        <span>{tr('تسجيل إنجاز (+1)', 'Log Progress (+1)')}</span>
                       </button>
                     </div>
                   )}
@@ -398,12 +420,12 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
           >
             <div className="flex items-center justify-between pb-3 border-b border-[#EEF0F3] dark:border-[#242A33]">
               <h3 className="font-display text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                إضافة هدف إيماني جديد
+                {tr('إضافة هدف إيماني جديد', 'Add New Spiritual Goal')}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                aria-label="إغلاق"
+                aria-label={tr('إغلاق', 'Close')}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
               >
                 <X className="h-4 w-4" />
@@ -413,38 +435,39 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
             <form onSubmit={handleAddGoal} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                  عنوان الهدف *
+                  {tr('عنوان الهدف *', 'Goal Title *')}
                 </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="مثال: قراءة جزء من القرآن يومياً"
+                  placeholder={tr('مثال: قراءة جزء من القرآن يومياً', 'e.g., Read 1 Juz of Quran daily')}
                   className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 text-sm focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                  نوع الهدف
+                  {tr('نوع الهدف', 'Goal Type')}
                 </label>
                 <select
                   value={type}
                   onChange={(e) => handleTypeChange(e.target.value as SpiritualGoal['type'])}
                   className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 text-sm focus:outline-none"
                 >
-                  <option value="PRAYER">🕌 الصلاة والعبادات</option>
-                  <option value="QURAN_READING">📖 قراءة القرآن</option>
-                  <option value="DHIKR">📿 الأذكار والاستغفار</option>
-                  <option value="FASTING">🌙 الصيام</option>
+                  {(Object.keys(GOAL_TYPE_META) as SpiritualGoal['type'][]).map((key) => (
+                    <option key={key} value={key}>
+                      {GOAL_TYPE_META[key].emoji} {isEn ? GOAL_TYPE_META[key].enLabel : GOAL_TYPE_META[key].label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                    الهدف المستهدف
+                    {tr('الهدف المستهدف', 'Target Value')}
                   </label>
                   <input
                     type="number"
@@ -456,13 +479,13 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#5B6472] dark:text-[#9BA4B2] mb-1">
-                    وحدة القياس
+                    {tr('وحدة القياس', 'Unit')}
                   </label>
                   <input
                     type="text"
                     value={unit}
                     onChange={(e) => setUnit(e.target.value)}
-                    placeholder="يوم، صفحة، مرة"
+                    placeholder={tr('يوم، صفحة، مرة', 'days, pages, times')}
                     className="w-full min-h-[46px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#FAFBFC] dark:bg-[#111418] px-3.5 text-sm"
                   />
                 </div>
@@ -474,14 +497,14 @@ export function SpiritualGoalsView({ genderTheme }: SpiritualGoalsViewProps) {
                   className="flex-1 min-h-[48px] rounded-xl text-white font-bold text-xs shadow-sm"
                   style={{ backgroundColor: primary }}
                 >
-                  حفظ الهدف
+                  {tr('حفظ الهدف', 'Save Goal')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   className="flex-1 min-h-[48px] rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] text-xs font-medium"
                 >
-                  إلغاء
+                  {tr('إلغاء', 'Cancel')}
                 </button>
               </div>
             </form>

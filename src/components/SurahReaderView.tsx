@@ -20,6 +20,7 @@ import { GenderTheme } from '../data/genderThemes';
 import { QuranAudioController } from '../hooks/useQuranAudio';
 import { QuranLastRead, Surah, SurahMeta } from '../types/quran';
 import { QuranAudioPlayer } from './QuranAudioPlayer';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface SurahReaderViewProps {
   surah: SurahMeta;
@@ -40,6 +41,7 @@ type ReaderThemeId = 'classic' | 'emerald' | 'amber' | 'indigo' | 'pattern';
 interface ReaderThemeMeta {
   id: ReaderThemeId;
   label: string;
+  enLabel: string;
   className: string;
   cardClassName: string;
   textColor: string;
@@ -49,6 +51,7 @@ const READER_THEMES: ReaderThemeMeta[] = [
   {
     id: 'classic',
     label: 'ورقي دافئ',
+    enLabel: 'Warm Paper',
     className: 'bg-[#FFFDF8] dark:bg-[#12161A] text-[#1D1B18] dark:text-[#F3F0E8]',
     cardClassName: 'bg-[#FFFDF8] dark:bg-[#15191E] border-[#E9DFC9] dark:border-[#2A313C]',
     textColor: 'text-[#1D1B18] dark:text-[#F3F0E8]',
@@ -56,6 +59,7 @@ const READER_THEMES: ReaderThemeMeta[] = [
   {
     id: 'emerald',
     label: 'أخضر هادئ',
+    enLabel: 'Calm Emerald',
     className: 'bg-[#F2F7F4] dark:bg-[#121A16] text-[#142B1E] dark:text-[#E2EBD8]',
     cardClassName: 'bg-[#EBF5EE] dark:bg-[#16221A] border-[#C8E1D0] dark:border-[#233A2A]',
     textColor: 'text-[#142B1E] dark:text-[#E2EBD8]',
@@ -63,6 +67,7 @@ const READER_THEMES: ReaderThemeMeta[] = [
   {
     id: 'amber',
     label: 'كشميري هادئ',
+    enLabel: 'Soft Amber',
     className: 'bg-[#FAF6EE] dark:bg-[#1A1713] text-[#2B2014] dark:text-[#F2EAE1]',
     cardClassName: 'bg-[#F4EFE6] dark:bg-[#221E19] border-[#E2D2BC] dark:border-[#382F26]',
     textColor: 'text-[#2B2014] dark:text-[#F2EAE1]',
@@ -70,6 +75,7 @@ const READER_THEMES: ReaderThemeMeta[] = [
   {
     id: 'indigo',
     label: 'ليلي مريح',
+    enLabel: 'Restful Night',
     className: 'bg-[#F3F5FA] dark:bg-[#0D111A] text-[#121D31] dark:text-[#E2E8F8]',
     cardClassName: 'bg-[#EBEFF8] dark:bg-[#131B2A] border-[#CAD5E8] dark:border-[#22334D]',
     textColor: 'text-[#121D31] dark:text-[#E2E8F8]',
@@ -77,6 +83,7 @@ const READER_THEMES: ReaderThemeMeta[] = [
   {
     id: 'pattern',
     label: 'ننقوش إسلامية',
+    enLabel: 'Islamic Motifs',
     className: 'bg-[#FAF8F5] dark:bg-[#151412] text-[#221E1A] dark:text-[#F5EFEB]',
     cardClassName: 'bg-[#F5F1EB] dark:bg-[#1E1B17] border-[#DFD5C6] dark:border-[#332D26]',
     textColor: 'text-[#221E1A] dark:text-[#F5EFEB]',
@@ -95,6 +102,7 @@ export function SurahReaderView({
   onSelectSurah,
   onUpdateLastRead,
 }: SurahReaderViewProps) {
+  const { isEn, tr } = useLanguage();
   const [fullSurah, setFullSurah] = useState<Surah | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'mushaf' | 'cards'>('mushaf');
@@ -300,10 +308,12 @@ export function SurahReaderView({
       >
         <div className="min-w-0">
           <h2 className="font-display text-sm sm:text-base font-bold truncate">
-            سورة {surah.name}
+            {isEn ? `Surah ${surah.englishName}` : `سورة ${surah.name}`}
           </h2>
           <p className="text-[11px] opacity-75 tabular-nums">
-            {surah.numberOfAyahs} آية · {surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
+            {isEn
+              ? `${surah.numberOfAyahs} Ayahs · ${surah.revelationType}`
+              : `${surah.numberOfAyahs} آية · ${surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}`}
           </p>
         </div>
 
@@ -312,9 +322,17 @@ export function SurahReaderView({
           <button
             type="button"
             onClick={toggleEaseEyeMode}
-            aria-label={easeEyeMode ? 'إيقاف وضع راحة العين' : 'تفعيل وضع راحة العين'}
+            aria-label={
+              easeEyeMode
+                ? tr('إيقاف وضع راحة العين', 'Disable eye-comfort mode')
+                : tr('تفعيل وضع راحة العين', 'Enable eye-comfort mode')
+            }
             aria-pressed={easeEyeMode}
-            title={easeEyeMode ? 'وضع راحة العين مفعل' : 'تفعيل وضع راحة العين (تعتيم مريح)'}
+            title={
+              easeEyeMode
+                ? tr('وضع راحة العين مفعل', 'Eye-comfort mode enabled')
+                : tr('تفعيل وضع راحة العين (تعتيم مريح)', 'Enable eye-comfort mode (soft dim)')
+            }
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
               easeEyeMode
                 ? 'bg-[#2E442E] text-[#C2E8C2] border-[#3F5B3F]'
@@ -322,7 +340,7 @@ export function SurahReaderView({
             }`}
           >
             <Eye className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">راحة العين</span>
+            <span className="hidden sm:inline">{tr('راحة العين', 'Eye Care')}</span>
           </button>
 
           {/* Favorite Recitation Quick Toggle */}
@@ -335,9 +353,17 @@ export function SurahReaderView({
                 currentReaderAyah
               )
             }
-            aria-label={isCurrentFavorite ? 'إزالة من التلاوات المفضلة' : 'حفظ التلاوة في المفضلة'}
+            aria-label={
+              isCurrentFavorite
+                ? tr('إزالة من التلاوات المفضلة', 'Remove from favorite recitations')
+                : tr('حفظ التلاوة في المفضلة', 'Save recitation to favorites')
+            }
             aria-pressed={isCurrentFavorite}
-            title={isCurrentFavorite ? 'محفوظة في المفضلة' : 'حفظ التلاوة في المفضلة'}
+            title={
+              isCurrentFavorite
+                ? tr('محفوظة في المفضلة', 'Saved in favorites')
+                : tr('حفظ التلاوة في المفضلة', 'Save recitation to favorites')
+            }
             className={`inline-flex items-center justify-center h-8 w-8 rounded-xl border transition-colors ${
               isCurrentFavorite
                 ? 'bg-rose-500 text-white border-transparent'
@@ -353,7 +379,7 @@ export function SurahReaderView({
           <button
             type="button"
             onClick={handleHeaderAudioToggle}
-            aria-label="المشغل الصوتي"
+            aria-label={tr('المشغل الصوتي', 'Audio player')}
             aria-pressed={showAudioPanel}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
               showAudioPanel || isPlayingThisSurah
@@ -369,7 +395,7 @@ export function SurahReaderView({
             }
           >
             <Headphones className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">استماع</span>
+            <span className="hidden sm:inline">{tr('استماع', 'Listen')}</span>
           </button>
 
           {/* Font Size Adjust */}
@@ -383,7 +409,7 @@ export function SurahReaderView({
             <button
               type="button"
               onClick={() => setFontSize((s) => Math.max(18, s - 2))}
-              aria-label="تصغير الخط"
+              aria-label={tr('تصغير الخط', 'Decrease font size')}
               className="px-2 py-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 font-bold"
             >
               A-
@@ -392,7 +418,7 @@ export function SurahReaderView({
             <button
               type="button"
               onClick={() => setFontSize((s) => Math.min(40, s + 2))}
-              aria-label="تكبير الخط"
+              aria-label={tr('تكبير الخط', 'Increase font size')}
               className="px-2 py-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 font-bold"
             >
               A+
@@ -410,8 +436,8 @@ export function SurahReaderView({
             <button
               type="button"
               onClick={() => setViewMode('mushaf')}
-              aria-label="وضع المصحف"
-              title="وضع المصحف المتصل"
+              aria-label={tr('وضع المصحف', 'Mushaf view')}
+              title={tr('وضع المصحف المتصل', 'Connected Mushaf view')}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                 viewMode === 'mushaf'
                   ? 'text-white'
@@ -420,13 +446,13 @@ export function SurahReaderView({
               style={viewMode === 'mushaf' ? { backgroundColor: primary } : undefined}
             >
               <ScrollText className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">المصحف</span>
+              <span className="hidden sm:inline">{tr('المصحف', 'Mushaf')}</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('cards')}
-              aria-label="وضع البطاقات"
-              title="وضع بطاقات الآيات"
+              aria-label={tr('وضع البطاقات', 'Cards view')}
+              title={tr('وضع بطاقات الآيات', 'Ayah cards view')}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                 viewMode === 'cards'
                   ? 'text-white'
@@ -435,7 +461,7 @@ export function SurahReaderView({
               style={viewMode === 'cards' ? { backgroundColor: primary } : undefined}
             >
               <LayoutList className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">آيات</span>
+              <span className="hidden sm:inline">{tr('آيات', 'Cards')}</span>
             </button>
           </div>
         </div>
@@ -451,7 +477,7 @@ export function SurahReaderView({
       >
         <span className="flex items-center gap-1.5 text-xs font-bold">
           <Palette className="h-4 w-4" style={{ color: primary }} />
-          <span>خلفية وخامة القراءة:</span>
+          <span>{tr('خلفية وخامة القراءة:', 'Reader background theme:')}</span>
         </span>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
@@ -469,7 +495,7 @@ export function SurahReaderView({
                 }`}
                 style={active ? { backgroundColor: primary } : undefined}
               >
-                {theme.label}
+                {isEn ? theme.enLabel : theme.label}
               </button>
             );
           })}
@@ -487,10 +513,10 @@ export function SurahReaderView({
         <div className="flex items-center justify-between text-xs font-bold">
           <span className="flex items-center gap-1.5">
             <BookOpen className="h-4 w-4" style={{ color: primary }} />
-            <span>إنجاز ختمة القرآن الكريم</span>
+            <span>{tr('إنجاز ختمة القرآن الكريم', 'Quran Khatmah Progress')}</span>
           </span>
           <span className="font-mono tabular-nums" style={{ color: primary }}>
-            {toArabicDigits(khatmahProgressPercent)}%
+            {isEn ? `${khatmahProgressPercent}%` : `${toArabicDigits(khatmahProgressPercent)}%`}
           </span>
         </div>
         <div className="h-2 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
@@ -523,14 +549,16 @@ export function SurahReaderView({
         }}
       >
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-          سورة {surah.name}
+          {isEn ? `Surah ${surah.englishName}` : `سورة ${surah.name}`}
         </h1>
         <p className="text-xs text-white/90 font-medium tabular-nums">
-          سورة {surah.number} · {surah.numberOfAyahs} آية
+          {isEn
+            ? `Surah ${surah.number} · ${surah.numberOfAyahs} Ayahs`
+            : `سورة ${surah.number} · ${surah.numberOfAyahs} آية`}
         </p>
 
         {surah.number !== 1 && surah.number !== 9 && (
-          <div className="pt-1.5 font-arabic text-xl sm:text-2xl text-white">
+          <div dir="rtl" className="pt-1.5 font-arabic text-xl sm:text-2xl text-white">
             بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </div>
         )}
@@ -547,7 +575,9 @@ export function SurahReaderView({
         >
           <BookOpen className="h-8 w-8 mx-auto animate-pulse" style={{ color: primary }} />
           <p className="text-sm font-medium opacity-80">
-            جاري تجهيز آيات سورة {surah.name}...
+            {isEn
+              ? `Preparing ayahs of Surah ${surah.englishName}...`
+              : `جاري تجهيز آيات سورة ${surah.name}...`}
           </p>
         </div>
       ) : viewMode === 'mushaf' ? (
@@ -571,12 +601,13 @@ export function SurahReaderView({
                     : 'opacity-75 border-current/10'
                 }`}
               >
-                <span>الجزء {toArabicDigits(pageGroup.juz)}</span>
-                <span>سورة {surah.name}</span>
-                <span>صفحة {toArabicDigits(pageGroup.page)}</span>
+                <span>{isEn ? `Juz ${pageGroup.juz}` : `الجزء ${toArabicDigits(pageGroup.juz)}`}</span>
+                <span>{isEn ? `Surah ${surah.englishName}` : `سورة ${surah.name}`}</span>
+                <span>{isEn ? `Page ${pageGroup.page}` : `صفحة ${toArabicDigits(pageGroup.page)}`}</span>
               </div>
 
               <div
+                dir="rtl"
                 className={`font-arabic text-justify leading-[2.6] ${activeThemeMeta.textColor}`}
                 style={{ fontSize: `${fontSize}px`, textAlignLast: 'center' }}
               >
@@ -596,8 +627,14 @@ export function SurahReaderView({
                       onClick={() => handleAyahClickInMushaf(ayah.numberInSurah)}
                       title={
                         showAudioPanel || audio.playingSurahNumber === surah.number
-                          ? 'اضغط لتشغيل التلاوة من هذه الآية'
-                          : 'اضغط لحفظ موضع القراءة عند هذه الآية'
+                          ? tr(
+                              'اضغط لتشغيل التلاوة من هذه الآية',
+                              'Tap to start recitation from this ayah'
+                            )
+                          : tr(
+                              'اضغط لحفظ موضع القراءة عند هذه الآية',
+                              'Tap to save reading bookmark at this ayah'
+                            )
                       }
                       className={`cursor-pointer rounded-xl px-1 py-0.5 transition-all duration-200 ${
                         isRecitingAyah
@@ -696,7 +733,9 @@ export function SurahReaderView({
                       {ayah.numberInSurah}
                     </div>
                     <span className="text-[11px] opacity-75 truncate">
-                      الجزء {ayah.juz} · صفحة {ayah.page}
+                      {isEn
+                        ? `Juz ${ayah.juz} · Page ${ayah.page}`
+                        : `الجزء ${ayah.juz} · صفحة ${ayah.page}`}
                     </span>
                     {isRecitingAyah && (
                       <span
@@ -704,7 +743,7 @@ export function SurahReaderView({
                         style={{ color: primary }}
                       >
                         <Volume2 className="h-3.5 w-3.5" />
-                        <span>تُتلى الآن</span>
+                        <span>{tr('تُتلى الآن', 'Reciting')}</span>
                       </span>
                     )}
                   </div>
@@ -718,8 +757,11 @@ export function SurahReaderView({
                       }}
                       aria-label={
                         isPlayingThisAyah
-                          ? `إيقاف آية ${ayah.numberInSurah}`
-                          : `استماع لآية ${ayah.numberInSurah}`
+                          ? tr(`إيقاف آية ${ayah.numberInSurah}`, `Pause Ayah ${ayah.numberInSurah}`)
+                          : tr(
+                              `استماع لآية ${ayah.numberInSurah}`,
+                              `Listen to Ayah ${ayah.numberInSurah}`
+                            )
                       }
                       className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
                         isPlayingThisAyah
@@ -751,14 +793,14 @@ export function SurahReaderView({
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">
-                        {isSavedHere ? 'تم الحفظ' : 'موضع القراءة'}
+                        {isSavedHere ? tr('تم الحفظ', 'Saved') : tr('موضع القراءة', 'Bookmark')}
                       </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => toggleBookmark(ayah.numberInSurah)}
-                      aria-label="حفظ إشارة مرجعية"
+                      aria-label={tr('حفظ إشارة مرجعية', 'Toggle bookmark')}
                       className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
                         isBookmarked
                           ? 'bg-amber-500 text-white border-transparent'
@@ -773,6 +815,7 @@ export function SurahReaderView({
                 </div>
 
                 <p
+                  dir="rtl"
                   className={`font-arabic text-right leading-[2.4] ${activeThemeMeta.textColor}`}
                   style={{ fontSize: `${fontSize}px` }}
                 >
@@ -810,8 +853,8 @@ export function SurahReaderView({
                 : activeThemeMeta.cardClassName
             }`}
           >
-            <ChevronRight className="h-4 w-4" />
-            <span>سورة {prevSurah.name}</span>
+            {isEn ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            <span>{isEn ? `Surah ${prevSurah.englishName}` : `سورة ${prevSurah.name}`}</span>
           </button>
         ) : (
           <div className="flex-1" />
@@ -824,8 +867,8 @@ export function SurahReaderView({
             className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl text-white text-xs sm:text-sm font-bold shadow-sm hover:opacity-95 transition-all"
             style={{ backgroundColor: primary }}
           >
-            <span>سورة {nextSurah.name}</span>
-            <ChevronLeft className="h-4 w-4" />
+            <span>{isEn ? `Surah ${nextSurah.englishName}` : `سورة ${nextSurah.name}`}</span>
+            {isEn ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         ) : (
           <div className="flex-1" />

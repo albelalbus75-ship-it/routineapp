@@ -1,4 +1,5 @@
 import { Gender } from '../types/routine';
+import type { AppLanguage } from '../i18n/translations';
 
 export interface GenderMeta {
   code: Gender;
@@ -21,6 +22,25 @@ export const GENDER_OPTIONS: GenderMeta[] = [
     summary: 'رياضة • بناء عضلي • قوة • عناية',
   },
 ];
+
+export const GENDER_OPTIONS_EN: GenderMeta[] = [
+  {
+    code: 'female',
+    label: 'Female',
+    emoji: '🌸',
+    summary: 'Skincare • Beauty • Cycle • Gentle Fitness',
+  },
+  {
+    code: 'male',
+    label: 'Male',
+    emoji: '🌿',
+    summary: 'Fitness • Strength • Focus • Grooming',
+  },
+];
+
+export function getGenderOptions(lang: AppLanguage = 'ar'): GenderMeta[] {
+  return lang === 'en' ? GENDER_OPTIONS_EN : GENDER_OPTIONS;
+}
 
 export interface GenderTheme {
   gender: Gender;
@@ -100,6 +120,47 @@ export const GENDER_THEMES: Record<Gender, GenderTheme> = {
   },
 };
 
-export function getGenderTheme(gender?: Gender | string): GenderTheme {
-  return gender === 'female' ? GENDER_THEMES.female : GENDER_THEMES.male;
+export const GENDER_THEMES_EN: Record<Gender, GenderTheme> = {
+  female: {
+    ...GENDER_THEMES.female,
+    tagline: 'Your Harmonious Daily Ritual',
+    skincareTitle: 'Skincare & Beauty',
+    skincareSubtitle: 'Morning, evening & weekly care rituals',
+    selfCareTitle: 'Self-Care',
+    fitnessTitle: 'Fitness & Wellness',
+    fitnessSubtitle: 'Yoga, pilates, gentle cardio & toning',
+    nutritionTitle: 'Healthy Nutrition',
+    nutritionSubtitle: 'Balanced meals & nourishing snacks',
+    greetingText: 'Welcome back 🌸',
+    motivationalQuotes: [
+      'You are stronger than you think 💪',
+      'Every small step creates lasting glow 🌸',
+      'Daily balance is the secret to your radiance ✨',
+    ],
+  },
+  male: {
+    ...GENDER_THEMES.male,
+    tagline: 'Your Complete Daily System',
+    skincareTitle: 'Personal Grooming',
+    skincareSubtitle: 'Grooming, hair, hydration & skincare',
+    selfCareTitle: 'Self-Growth',
+    fitnessTitle: 'Fitness',
+    fitnessSubtitle: 'Complete workout & training library',
+    nutritionTitle: 'Nutrition & Protein',
+    nutritionSubtitle: 'Balanced fuel & steady energy',
+    greetingText: 'Welcome back 🌿',
+    motivationalQuotes: [
+      'Consistency creates the real difference 🌿',
+      'Every workout builds a stronger you 💪',
+      'One focused step daily toward excellence ✨',
+    ],
+  },
+};
+
+export function getGenderTheme(
+  gender?: Gender | string,
+  lang: AppLanguage = 'ar'
+): GenderTheme {
+  const dict = lang === 'en' ? GENDER_THEMES_EN : GENDER_THEMES;
+  return gender === 'female' ? dict.female : dict.male;
 }

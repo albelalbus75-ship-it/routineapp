@@ -1341,3 +1341,235 @@ function createPlan(
 export function getExercisesForGender(gender: Gender): FitnessExercise[] {
   return exercisesFor(gender);
 }
+
+export const MUSCLE_GROUP_LABELS_EN: Record<MuscleGroup, string> = {
+  CHEST: 'Chest',
+  BACK: 'Back',
+  LEGS: 'Legs',
+  ARMS: 'Arms',
+  CORE: 'Core',
+  CARDIO: 'Cardio',
+  FLEXIBILITY: 'Flexibility',
+  FULL_BODY: 'Full Body',
+};
+
+export function getMuscleGroupLabel(
+  group: MuscleGroup,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  return lang === 'en'
+    ? MUSCLE_GROUP_LABELS_EN[group] ?? group
+    : MUSCLE_GROUP_META[group]?.label ?? group;
+}
+
+export const DIFFICULTY_LABELS_EN: Record<Difficulty, string> = {
+  BEGINNER: 'Beginner',
+  INTERMEDIATE: 'Intermediate',
+  ADVANCED: 'Advanced',
+};
+
+export function getDifficultyLabel(
+  difficulty: Difficulty,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  return lang === 'en'
+    ? DIFFICULTY_LABELS_EN[difficulty] ?? difficulty
+    : DIFFICULTY_META[difficulty]?.label ?? difficulty;
+}
+
+export const WORKOUT_LIBRARY_META_EN: Record<
+  WorkoutLibrary,
+  { label: string; subtitle: string }
+> = {
+  YOGA: { label: 'Yoga', subtitle: 'Flexibility & balance' },
+  PILATES: { label: 'Pilates', subtitle: 'Core & posture' },
+  HIIT: { label: 'HIIT', subtitle: 'Fast fat burn' },
+  STRENGTH: { label: 'Strength', subtitle: 'Muscle power' },
+  CARDIO: { label: 'Cardio', subtitle: 'Heart & endurance' },
+  CALISTHENICS: { label: 'Bodyweight', subtitle: 'No equipment' },
+  STRETCHING: { label: 'Stretching', subtitle: 'Mobility & recovery' },
+  HOME: { label: 'Home', subtitle: 'Quick & easy' },
+  DUMBBELL: { label: 'Dumbbells', subtitle: 'Resistance training' },
+  KETTLEBELL: { label: 'Kettlebell', subtitle: 'Power & explosiveness' },
+  BANDS: { label: 'Resistance Bands', subtitle: 'Rehab & toning' },
+  WALKING_PROGRAM: { label: 'Walking Program', subtitle: 'Gentle start' },
+  PRENATAL: { label: 'Prenatal', subtitle: 'Pregnancy-safe' },
+  POSTNATAL: { label: 'Postnatal', subtitle: 'Gentle recovery' },
+  DANCE_AEROBICS: { label: 'Zumba & Dance', subtitle: 'Fun cardio burn' },
+  BARRE_TONING: { label: 'Barre Toning', subtitle: 'Grace & sculpting' },
+  PELVIC_POSTURE: { label: 'Pelvic & Posture', subtitle: 'Alignment & stability' },
+  SWIMMING: { label: 'Swimming & Aqua', subtitle: 'Low-impact fitness' },
+  RUNNING: { label: 'Running & Marathon', subtitle: 'Speed & stamina' },
+  CYCLING: { label: 'Cycling & Spin', subtitle: 'Legs & cardio' },
+  BOXING_MARTIAL: { label: 'Boxing & Martial Arts', subtitle: 'Self-defense & burn' },
+  CROSSFIT: { label: 'CrossFit', subtitle: 'Functional conditioning' },
+  FOOTBALL_AGILITY: { label: 'Football Agility', subtitle: 'Speed & footwork' },
+  RACQUET_SPORTS: { label: 'Racquet Sports', subtitle: 'Agility & reflexes' },
+};
+
+export function getWorkoutLibraryMeta(
+  library: WorkoutLibrary,
+  lang: 'ar' | 'en' = 'ar'
+): { label: string; emoji: string; subtitle: string } {
+  const base = WORKOUT_LIBRARY_META[library];
+  if (lang === 'en' && WORKOUT_LIBRARY_META_EN[library]) {
+    return {
+      emoji: base?.emoji ?? '💪',
+      ...WORKOUT_LIBRARY_META_EN[library],
+    };
+  }
+  return base;
+}
+
+const WEEKLY_FOCUS_EN: Record<Gender, Record<number, string>> = {
+  female: {
+    0: 'Morning Energy & Flexibility 🌸',
+    1: 'Lower Body & Glutes Sculpt',
+    2: 'Light Cardio & Vitality',
+    3: 'Arms & Upper Back Toning',
+    4: 'Full Pilates & Core Sculpt',
+    5: 'Rest & Active Recovery 🌿',
+    6: 'Brisk Walk & Relaxing Yoga',
+  },
+  male: {
+    0: 'Chest & Triceps (Push Day) 💪',
+    1: 'Back & Biceps (Pull Day)',
+    2: 'Legs & Core Strength',
+    3: 'HIIT & Fat Burn 🔥',
+    4: 'Upper Body Power',
+    5: 'Recovery & Muscle Growth 🌿',
+    6: 'Cardio & Full Conditioning',
+  },
+};
+
+export function getLocalizedDayPlanFocus(
+  gender: Gender,
+  dayIndex: number,
+  fallbackFocus: string,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  if (lang === 'en') {
+    return WEEKLY_FOCUS_EN[gender]?.[dayIndex] ?? fallbackFocus;
+  }
+  return fallbackFocus;
+}
+
+const EQUIPMENT_EN_MAP: Record<string, string> = {
+  'بدون أدوات': 'No equipment',
+  'سجادة تمرين': 'Exercise mat',
+  'بار + مقعد': 'Barbell & bench',
+  'بار حديد': 'Barbell',
+  'بار عقلة': 'Pull-up bar',
+  'دمبل': 'Dumbbells',
+  'كيتل بيل': 'Kettlebell',
+  'شريط مقاومة': 'Resistance band',
+  'دراجة': 'Stationary bike',
+  'حبل': 'Jump rope',
+  'حذاء رياضي': 'Sneakers',
+  'كرسي': 'Chair',
+  'وسادة مريحة': 'Cushion',
+  'كرسي ثابت أو بار': 'Sturdy chair or barre',
+  'بدون أدوات أو أوزان خفيفة': 'No equipment or light weights',
+  'حائط': 'Wall',
+  'مسبح': 'Swimming pool',
+  'حذاء جري': 'Running shoes',
+  'دراجة هوائية أو ثابتة': 'Bike or stationary bike',
+  'دراجة ثابتة': 'Stationary bike',
+  'دراجة سبيننج': 'Spin bike',
+  'قفازات وكيس ملاكمة': 'Gloves & heavy bag',
+  'بار أو دمبل': 'Barbell or dumbbells',
+  'صندوق قفز': 'Plyo box',
+  'سلم رشاقة أو خطوط أرضية': 'Agility ladder or cones',
+  'مساحة مفتوحة': 'Open space',
+  'شريط مقاومة أو وزن خفيف': 'Resistance band or light weight',
+};
+
+const EXERCISE_EN_MAP: Record<string, { name: string; instructions: string }> = {
+  yoga_mountain: { name: 'Mountain Pose', instructions: 'Stand tall with feet together, arms by your sides, and breathe deeply.' },
+  yoga_tree: { name: 'Tree Pose', instructions: 'Balance on one foot, place the other foot on your inner thigh, and raise arms overhead.' },
+  yoga_warrior1: { name: 'Warrior I', instructions: 'Step wide, bend the front knee, raise both arms overhead, and gaze forward.' },
+  yoga_down_dog: { name: 'Downward-Facing Dog', instructions: 'From hands and feet, lift hips toward the ceiling forming an inverted V.' },
+  yoga_child: { name: "Child's Pose", instructions: 'Kneel, fold forward resting your torso over thighs, extend arms, and relax.' },
+  yoga_cobra: { name: 'Cobra Pose', instructions: 'Lie face down, press hands gently to lift chest while keeping legs relaxed.' },
+  pilates_hundred: { name: 'Pilates Hundred', instructions: 'Lift legs at 45°, curl head and shoulders up, and pump arms rhythmically.' },
+  pilates_rollup: { name: 'Pilates Roll-Up', instructions: 'Lie with arms overhead and slowly curl spine up to reach toward your toes.' },
+  pilates_scissors: { name: 'Scissors', instructions: 'Lie back, raise legs, and alternate scissor kicks while stabilizing your lower back.' },
+  pilates_side_kick: { name: 'Side Kick', instructions: 'Lie on your side, lift the top leg, and sweep it forward and back with control.' },
+  stretch_neck: { name: 'Neck Stretch', instructions: 'Tilt head slowly side to side, holding for 15 seconds per side.' },
+  stretch_shoulders: { name: 'Shoulder Stretch', instructions: 'Draw one arm across your chest and gently pull with the opposite hand.' },
+  stretch_cat_cow: { name: 'Cat-Cow Stretch', instructions: 'On all fours, alternate arching your spine upward and dipping downward.' },
+  str_bench: { name: 'Bench Press', instructions: 'Lie on a bench, lower barbell steadily to mid-chest, then press back up.' },
+  str_squat: { name: 'Barbell Squat', instructions: 'Rest barbell on upper back, squat until thighs are parallel, then drive up.' },
+  str_deadlift: { name: 'Deadlift', instructions: 'Grip the barbell from the floor and lift smoothly with a flat back.' },
+  str_pullup: { name: 'Pull-Ups', instructions: 'Hang with straight arms and pull your body up until chin clears the bar.' },
+  db_curl: { name: 'Dumbbell Bicep Curl', instructions: 'Hold dumbbells at your sides and curl alternating arms with elbows tucked.' },
+  db_shoulder_press: { name: 'Dumbbell Shoulder Press', instructions: 'Press dumbbells from shoulder level smoothly overhead.' },
+  db_row: { name: 'Dumbbell Row', instructions: 'Brace on a bench and pull dumbbell toward your hip in a rowing motion.' },
+  db_squat: { name: 'Dumbbell Squat', instructions: 'Hold dumbbells at chest or sides and squat down with control.' },
+  kb_swing: { name: 'Kettlebell Swing', instructions: 'Hinge at the hips and swing kettlebell to chest height using hip drive.' },
+  kb_goblet: { name: 'Goblet Squat', instructions: 'Hold kettlebell close to chest and drop into a deep controlled squat.' },
+  band_row: { name: 'Band Row', instructions: 'Anchor the band and pull handles back while squeezing shoulder blades.' },
+  band_glute: { name: 'Banded Glute Bridge', instructions: 'Place band above knees, lie back, and lift hips while pressing knees outward.' },
+  cal_pushup: { name: 'Push-Ups', instructions: 'Keep body straight in plank and lower chest before pushing back up.' },
+  cal_pullup: { name: 'Bodyweight Pull-Ups', instructions: 'Pull chest toward the bar smoothly and lower under control.' },
+  cal_plank: { name: 'Plank Hold', instructions: 'Support weight on forearms and toes while keeping your core braced.' },
+  card_run_slow: { name: 'Light Jog', instructions: 'Jog at a conversational pace for 20 minutes with steady breathing.' },
+  card_cycling: { name: 'Stationary Cycling', instructions: 'Ride for 30 minutes at moderate resistance and steady cadence.' },
+  card_jump_rope: { name: 'Jump Rope', instructions: 'Jump rope for 10 minutes with 30-second rest intervals.' },
+  hiit_burpees: { name: 'Burpees', instructions: 'Drop to plank, push up, jump feet forward, and leap upward.' },
+  hiit_mountain: { name: 'Mountain Climbers', instructions: 'From plank position, drive knees rapidly toward chest alternately.' },
+  hiit_jacks: { name: 'Jumping Jacks', instructions: 'Jump feet wide while raising arms overhead and return rhythmically.' },
+  walk_beginner: { name: 'Beginner Walk', instructions: 'Walk for 15 minutes at a comfortable pace — ideal for starting out.' },
+  walk_brisk: { name: 'Brisk Walk', instructions: 'Walk briskly for 30 minutes maintaining a steady stride.' },
+  home_pushup_knee: { name: 'Knee Push-Ups', instructions: 'Perform push-ups with knees resting softly on the mat.' },
+  home_squat_chair: { name: 'Chair Squats', instructions: 'Stand before a chair, lower until lightly tapping the seat, then rise.' },
+  pre_breathing: { name: 'Prenatal Breathing', instructions: 'Relax and practice deep breathing (inhale 4s, hold 4s, exhale 6s) for 5 minutes.' },
+  pre_kegel: { name: 'Prenatal Kegels', instructions: 'Contract pelvic floor gently for 5 seconds, then release for 10 reps.' },
+  post_kegel: { name: 'Postnatal Kegels', instructions: 'Engage pelvic floor muscles for 5 seconds and release — restores core support.' },
+  post_pelvic: { name: 'Pelvic Tilts', instructions: 'Lie on your back with knees bent and gently tilt pelvis while engaging core.' },
+  dance_zumba_basic: { name: 'Rhythmic Zumba Steps', instructions: 'Move with upbeat side steps, swinging arms and hips in rhythm.' },
+  dance_step_touch: { name: 'Fast Step-Touch Aerobics', instructions: 'Step side to side with soft knees and alternating arm lifts.' },
+  dance_cardio_flow: { name: 'Fat-Burn Dance Flow', instructions: 'Blend knee lifts and circular steps to keep heart rate energized.' },
+  barre_plie: { name: 'Plie Squat', instructions: 'Turn toes outward, keep spine tall, lower smoothly, and squeeze inner thighs.' },
+  barre_arabesque: { name: 'Arabesque Leg Lift', instructions: 'Rest lightly on a chair and pulse straight leg backward with control.' },
+  barre_arm_circles: { name: 'Precision Arm Circles', instructions: 'Extend arms to the sides and draw small controlled circles forward and back.' },
+  pelvic_kegel_breath: { name: 'Diaphragmatic & Pelvic Breathing', instructions: 'Inhale deeply relaxing the belly, exhale while gently engaging pelvic floor.' },
+  pelvic_glute_bridge: { name: 'Pelvic Glute Bridge', instructions: 'Lie with knees bent, lift hips slowly squeezing glutes, and lower vertebra by vertebra.' },
+  pelvic_wall_angel: { name: 'Wall Angels for Posture', instructions: 'Press back and head against a wall and slide arms up and down to open chest.' },
+  swim_freestyle: { name: 'Continuous Freestyle Swim', instructions: 'Swim at a steady pace with rhythmic side breathing and relaxed flutter kicks.' },
+  swim_aqua_jog: { name: 'Joint-Friendly Aqua Jog', instructions: 'Jog in waist-to-chest deep water using natural water resistance.' },
+  swim_dryland_swimmer: { name: 'Dryland Swimmers', instructions: 'Lie face down and alternate lifting opposite arm and leg smoothly.' },
+  run_easy_pace: { name: 'Easy Pace Run', instructions: 'Run comfortably at a conversational pace to build aerobic endurance.' },
+  run_intervals: { name: 'Run Intervals (30s / 60s)', instructions: 'Alternate 30 seconds fast running with 60 seconds recovery walking.' },
+  run_high_knees_drill: { name: 'Runner High Knees Warmup', instructions: 'Drive knees up briskly on balls of feet to refine running mechanics.' },
+  cycle_steady: { name: 'Steady-State Cycling', instructions: 'Pedal indoors or outdoors at moderate resistance and even cadence.' },
+  cycle_climb: { name: 'Hill Climb Challenge', instructions: 'Increase bike resistance and power through seated or standing climbs.' },
+  cycle_sprint_spin: { name: 'Sprint Spin Intervals', instructions: '20 seconds all-out sprint followed by 40 seconds easy spin recovery.' },
+  box_shadow: { name: 'Shadow Boxing', instructions: 'Throw jabs, crosses, and hooks with light footwork and high guard.' },
+  box_kickboxing: { name: 'Cardio Kickboxing', instructions: 'Combine two punches with a controlled front or side kick.' },
+  box_heavy_bag: { name: 'Heavy Bag Rounds', instructions: '3-minute combinations focusing on hip rotation and explosive breathing.' },
+  cf_thrusters: { name: 'Barbell Thrusters', instructions: 'Squat deeply with weight at shoulders, then drive forcefully overhead.' },
+  cf_box_jumps: { name: 'Explosive Box Jumps', instructions: 'Jump onto the box landing softly with both feet, then step down.' },
+  cf_amrap_metcon: { name: 'CrossFit Metcon Circuit', instructions: 'Complete as many clean rounds of push-ups, squats, and burpees in 5 minutes.' },
+  foot_ladder: { name: 'Agility Ladder Footwork', instructions: 'Quick consecutive steps in and out of ladder squares for rapid reaction.' },
+  foot_shuttle_sprint: { name: 'Shuttle Sprints', instructions: 'Sprint 15 meters at top speed, pivot sharply, and sprint back.' },
+  foot_lateral_bounds: { name: 'Skater Bounds', instructions: 'Bound laterally from foot to foot sticking each landing cleanly.' },
+  racq_split_step: { name: 'Racquet Split Step', instructions: 'Light ready hop followed by quick lateral shuffles in a low athletic stance.' },
+  racq_rotational_core: { name: 'Rotational Forehand Core', instructions: 'Plant feet and rotate torso under control using band or light weight.' },
+  racq_shoulder_mobility: { name: 'Shoulder & Wrist Mobility', instructions: 'Large shoulder circles and gentle forearm stretches before and after play.' },
+};
+
+export function getLocalizedExercise(
+  exercise: FitnessExercise,
+  lang: 'ar' | 'en' = 'ar'
+): FitnessExercise {
+  if (lang !== 'en') return exercise;
+  const en = EXERCISE_EN_MAP[exercise.id];
+  return {
+    ...exercise,
+    name: en?.name ?? exercise.name,
+    instructions: en?.instructions ?? exercise.instructions,
+    equipment: EQUIPMENT_EN_MAP[exercise.equipment] ?? exercise.equipment,
+  };
+}
+

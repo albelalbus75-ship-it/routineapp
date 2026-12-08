@@ -7,6 +7,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { GenderTheme } from '../data/genderThemes';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface HijriCalendarViewProps {
   genderTheme: GenderTheme;
@@ -36,8 +37,11 @@ interface MonthEvent {
   month: number; // Hijri month 1..12
   day: number;
   title: string;
+  enTitle: string;
   shortLabel: string;
+  enShortLabel: string;
   description: string;
+  enDescription: string;
   emoji: string;
 }
 
@@ -59,6 +63,21 @@ const HIJRI_MONTHS = [
   'ذو الحجة',
 ];
 
+const HIJRI_MONTHS_EN = [
+  'Muharram',
+  'Safar',
+  'Rabi al-Awwal',
+  'Rabi al-Thani',
+  'Jumada al-Ula',
+  'Jumada al-Akhirah',
+  'Rajab',
+  'Shaban',
+  'Ramadan',
+  'Shawwal',
+  'Dhul-Qadah',
+  'Dhul-Hijjah',
+];
+
 const GREGORIAN_MONTHS = [
   'يناير',
   'فبراير',
@@ -74,6 +93,21 @@ const GREGORIAN_MONTHS = [
   'ديسمبر',
 ];
 
+const GREGORIAN_MONTHS_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 const WEEKDAYS_AR = [
   'الأحد',
   'الإثنين',
@@ -84,125 +118,181 @@ const WEEKDAYS_AR = [
   'السبت',
 ];
 
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_EN_FULL = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
 const HIJRI_EVENTS: MonthEvent[] = [
   {
     month: 1,
     day: 1,
     title: 'رأس السنة الهجرية',
+    enTitle: 'Islamic New Year',
     shortLabel: 'رأس السنة',
+    enShortLabel: 'New Year',
     description: 'بداية العام الهجري الجديد، وذكرى هجرة النبي ﷺ من مكة إلى المدينة.',
+    enDescription: 'Start of the new Hijri year, commemorating the Prophet’s ﷺ migration from Makkah to Madinah.',
     emoji: '🌙',
   },
   {
     month: 1,
     day: 9,
     title: 'يوم تاسوعاء',
+    enTitle: 'Day of Tasua',
     shortLabel: 'تاسوعاء',
+    enShortLabel: 'Tasua',
     description: 'يُستحب صيامه مع يوم عاشوراء اتباعاً لسنة النبي ﷺ.',
+    enDescription: 'Recommended to fast alongside Ashura following the Sunnah of the Prophet ﷺ.',
     emoji: '🤍',
   },
   {
     month: 1,
     day: 10,
     title: 'يوم عاشوراء',
+    enTitle: 'Day of Ashura',
     shortLabel: 'عاشوراء',
+    enShortLabel: 'Ashura',
     description: 'يوم نجّى الله فيه موسى عليه السلام، وصيامه يكفّر ذنوب السنة الماضية.',
+    enDescription: 'The day Allah saved Musa (AS); fasting it expiates the sins of the previous year.',
     emoji: '✨',
   },
   {
     month: 3,
     day: 12,
     title: 'ذكرى المولد النبوي الشريف',
+    enTitle: 'Mawlid Al-Nabi',
     shortLabel: 'المولد',
+    enShortLabel: 'Mawlid',
     description: 'ذكرى ميلاد سيد الخلق محمد ﷺ رحمةً للعالمين.',
+    enDescription: 'Commemoration of the birth of Prophet Muhammad ﷺ, a mercy to the worlds.',
     emoji: '🕌',
   },
   {
     month: 7,
     day: 27,
     title: 'ذكرى الإسراء والمعراج',
+    enTitle: 'Al-Isra wal-Miraj',
     shortLabel: 'الإسراء',
+    enShortLabel: 'Isra',
     description: 'معجزة الإسراء والمعراج وفيها فُرضت الصلوات الخمس.',
+    enDescription: 'The Night Journey and Ascension, during which the five daily prayers were prescribed.',
     emoji: '🌌',
   },
   {
     month: 8,
     day: 15,
     title: 'ليلة النصف من شعبان',
+    enTitle: 'Mid-Shaban Night',
     shortLabel: 'النصف',
+    enShortLabel: 'Mid-Shaban',
     description: 'ليلة مباركة يُستحب فيها الذكر والدعاء والاستغفار.',
+    enDescription: 'A blessed night encouraged for remembrance, supplication, and seeking forgiveness.',
     emoji: '🌟',
   },
   {
     month: 9,
     day: 1,
     title: 'بداية شهر رمضان المبارك',
+    enTitle: 'Start of Ramadan',
     shortLabel: 'رمضان',
+    enShortLabel: 'Ramadan',
     description: 'شهر الصيام والقرآن والرحمة والمغفرة والعتق من النار.',
+    enDescription: 'The blessed month of fasting, Quran, mercy, forgiveness, and salvation.',
     emoji: '🌙',
   },
   {
     month: 9,
     day: 17,
     title: 'ذكرى غزوة بدر الكبرى',
+    enTitle: 'Battle of Badr Anniversary',
     shortLabel: 'بدر',
+    enShortLabel: 'Badr',
     description: 'يوم الفرقان الذي أعزّ الله فيه الإسلام والمسلمين.',
+    enDescription: 'The Day of Criterion when Allah granted honor and victory to the believers.',
     emoji: '⚔️',
   },
   {
     month: 9,
     day: 27,
     title: 'ليلة القدر المباركة (متحراة)',
+    enTitle: 'Laylat al-Qadr (Sought Night)',
     shortLabel: 'القدر',
+    enShortLabel: 'Al-Qadr',
     description: 'خير من ألف شهر، تُتحرّى في الوتر من العشر الأواخر من رمضان.',
+    enDescription: 'Better than a thousand months; sought in the odd nights of the last ten nights of Ramadan.',
     emoji: '✨',
   },
   {
     month: 10,
     day: 1,
     title: 'عيد الفطر المبارك',
+    enTitle: 'Eid Al-Fitr',
     shortLabel: 'عيد الفطر',
+    enShortLabel: 'Eid Fitr',
     description: 'يوم الجائزة والفرح بعد إتمام صيام شهر رمضان المبارك.',
+    enDescription: 'Day of reward and celebration upon completing the fasting of Ramadan.',
     emoji: '🎉',
   },
   {
     month: 10,
     day: 2,
     title: 'بداية صيام الست من شوال',
+    enTitle: 'Start of Six Days of Shawwal',
     shortLabel: 'الست',
+    enShortLabel: 'Shawwal 6',
     description: 'من صام رمضان ثم أتبعه ستاً من شوال كان كصيام الدهر.',
+    enDescription: 'Whoever fasts Ramadan and follows it with six days of Shawwal is rewarded as if fasting a lifetime.',
     emoji: '🌿',
   },
   {
     month: 12,
     day: 1,
     title: 'بداية عشر ذي الحجة',
+    enTitle: 'First 10 Days of Dhul-Hijjah',
     shortLabel: 'ذو الحجة',
+    enShortLabel: 'Dhul-Hijjah',
     description: 'أفضل أيام الدنيا التي يُضاعف فيها أجر العمل الصالح والذكر والتكبير.',
+    enDescription: 'The most blessed days of the year for righteous deeds, dhikr, and takbir.',
     emoji: '🕋',
   },
   {
     month: 12,
     day: 8,
     title: 'يوم التروية',
+    enTitle: 'Day of Tarwiyah',
     shortLabel: 'التروية',
+    enShortLabel: 'Tarwiyah',
     description: 'بداية مناسك الحج وتوجه الحجاج إلى منى.',
+    enDescription: 'Beginning of Hajj rituals as pilgrims proceed to Mina.',
     emoji: '🕌',
   },
   {
     month: 12,
     day: 9,
     title: 'يوم عرفة',
+    enTitle: 'Day of Arafah',
     shortLabel: 'عرفة',
+    enShortLabel: 'Arafah',
     description: 'خير يوم طلعت عليه الشمس، وصيامه لغير الحاج يكفّر سنتين.',
+    enDescription: 'The best day upon which the sun rises; fasting it for non-pilgrims expiates two years.',
     emoji: '🤲',
   },
   {
     month: 12,
     day: 10,
     title: 'عيد الأضحى المبارك',
+    enTitle: 'Eid Al-Adha',
     shortLabel: 'عيد الأضحى',
+    enShortLabel: 'Eid Adha',
     description: 'يوم النحر الأكبر وفرحة المسلمين في مشارق الأرض ومغاربها.',
+    enDescription: 'The Festival of Sacrifice and joy for Muslims around the world.',
     emoji: '🎊',
   },
 ];
@@ -320,36 +410,47 @@ function buildGregorianMonthCells(targetYear: number, targetMonth: number): Cale
 
 function formatMonthSpan(
   cells: CalendarCell[],
-  mode: 'gregorian' | 'hijri'
+  mode: 'gregorian' | 'hijri',
+  isEn = false
 ): string {
   if (cells.length === 0) return '';
   const first = cells[0];
   const last = cells[cells.length - 1];
 
+  const gregMonths = isEn ? GREGORIAN_MONTHS_EN : GREGORIAN_MONTHS;
+  const hijriMonths = isEn ? HIJRI_MONTHS_EN : HIJRI_MONTHS;
+  const gSuffix = isEn ? '' : ' م';
+  const hSuffix = isEn ? ' AH' : ' هـ';
+
   if (mode === 'gregorian') {
-    const m1 = GREGORIAN_MONTHS[first.gregorianMonth - 1];
-    const m2 = GREGORIAN_MONTHS[last.gregorianMonth - 1];
+    const m1 = gregMonths[first.gregorianMonth - 1];
+    const m2 = gregMonths[last.gregorianMonth - 1];
     if (first.gregorianYear === last.gregorianYear) {
       if (first.gregorianMonth === last.gregorianMonth) {
-        return `${m1} ${first.gregorianYear} م`;
+        return `${m1} ${first.gregorianYear}${gSuffix}`;
       }
-      return `${m1} – ${m2} ${first.gregorianYear} م`;
+      return `${m1} – ${m2} ${first.gregorianYear}${gSuffix}`;
     }
-    return `${m1} ${first.gregorianYear} – ${m2} ${last.gregorianYear} م`;
+    return `${m1} ${first.gregorianYear} – ${m2} ${last.gregorianYear}${gSuffix}`;
   }
 
-  const h1 = HIJRI_MONTHS[first.hijriMonth - 1];
-  const h2 = HIJRI_MONTHS[last.hijriMonth - 1];
+  const h1 = hijriMonths[first.hijriMonth - 1];
+  const h2 = hijriMonths[last.hijriMonth - 1];
   if (first.hijriYear === last.hijriYear) {
     if (first.hijriMonth === last.hijriMonth) {
-      return `${h1} ${first.hijriYear} هـ`;
+      return `${h1} ${first.hijriYear}${hSuffix}`;
     }
-    return `${h1} – ${h2} ${first.hijriYear} هـ`;
+    return `${h1} – ${h2} ${first.hijriYear}${hSuffix}`;
   }
-  return `${h1} ${first.hijriYear} – ${h2} ${last.hijriYear} هـ`;
+  return `${h1} ${first.hijriYear} – ${h2} ${last.hijriYear}${hSuffix}`;
 }
 
 export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
+  const { isEn, tr } = useLanguage();
+  const hijriMonths = isEn ? HIJRI_MONTHS_EN : HIJRI_MONTHS;
+  const gregMonths = isEn ? GREGORIAN_MONTHS_EN : GREGORIAN_MONTHS;
+  const weekdaysHeader = isEn ? WEEKDAYS_EN : WEEKDAYS_AR;
+  const weekdaysFull = isEn ? WEEKDAYS_EN_FULL : WEEKDAYS_AR;
   const todayUtc = useMemo(() => {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -424,9 +525,9 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
 
   const secondarySpanLabel = useMemo(() => {
     return calendarSystem === 'hijri'
-      ? formatMonthSpan(monthDays, 'gregorian')
-      : formatMonthSpan(monthDays, 'hijri');
-  }, [calendarSystem, monthDays]);
+      ? formatMonthSpan(monthDays, 'gregorian', isEn)
+      : formatMonthSpan(monthDays, 'hijri', isEn);
+  }, [calendarSystem, monthDays, isEn]);
 
   const handleSystemChange = (nextSystem: CalendarSystem) => {
     if (nextSystem === calendarSystem) return;
@@ -497,15 +598,15 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
     setSelectedDateKey(todayKey);
   };
 
-  const selectedWeekdayLabel = selectedCell ? WEEKDAYS_AR[selectedCell.weekday] : '';
-  const todayWeekdayLabel = WEEKDAYS_AR[todayUtc.getUTCDay()];
+  const selectedWeekdayLabel = selectedCell ? weekdaysFull[selectedCell.weekday] : '';
+  const todayWeekdayLabel = weekdaysFull[todayUtc.getUTCDay()];
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-20">
       {/* Compact Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-lg font-bold text-[#181D24] dark:text-[#F1F4F8]">
-          التقويم والمناسبات
+          {tr('التقويم والمناسبات', 'Calendar & Events')}
         </h1>
 
         <div className="flex items-center gap-2">
@@ -521,7 +622,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
             style={showDualDates ? { backgroundColor: primary } : undefined}
           >
             <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-            <span>عرض مزدوج</span>
+            <span>{tr('عرض مزدوج', 'Dual Dates')}</span>
           </button>
 
           <button
@@ -530,7 +631,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
             className="min-h-[38px] px-3.5 rounded-xl text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
             style={{ backgroundColor: secondary }}
           >
-            اليوم
+            {tr('اليوم', 'Today')}
           </button>
         </div>
       </div>
@@ -538,7 +639,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
       {/* Calendar System Switcher (Hijri vs Gregorian) */}
       <div
         role="tablist"
-        aria-label="اختيار نوع التقويم"
+        aria-label={tr('اختيار نوع التقويم', 'Select calendar system')}
         className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#EEF1F5] dark:bg-[#171B20] border border-[#E2E6EC] dark:border-[#262C34]"
       >
         <button
@@ -553,7 +654,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
           }`}
           style={calendarSystem === 'hijri' ? { color: primary } : undefined}
         >
-          التقويم الهجري (أم القرى)
+          {tr('التقويم الهجري (أم القرى)', 'Hijri Calendar (Umm Al-Qura)')}
         </button>
 
         <button
@@ -568,7 +669,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
           }`}
           style={calendarSystem === 'gregorian' ? { color: primary } : undefined}
         >
-          التقويم الميلادي
+          {tr('التقويم الميلادي', 'Gregorian Calendar')}
         </button>
       </div>
 
@@ -582,18 +683,20 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="space-y-0.5 min-w-0">
             <p className="text-[11px] font-medium text-white/85">
-              اليوم · {todayWeekdayLabel}
+              {tr('اليوم', 'Today')} · {todayWeekdayLabel}
             </p>
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="font-display text-base sm:text-lg font-bold tabular-nums">
-                {todayHijri.day} {HIJRI_MONTHS[todayHijri.month - 1]} {todayHijri.year} هـ
+                {todayHijri.day} {hijriMonths[todayHijri.month - 1]} {todayHijri.year}{' '}
+                {tr('هـ', 'AH')}
               </h2>
               <span aria-hidden="true" className="text-white/60 text-xs">
                 /
               </span>
               <span className="font-display text-sm sm:text-base font-semibold text-white/95 tabular-nums">
-                {todayGregorian.day} {GREGORIAN_MONTHS[todayGregorian.month - 1]}{' '}
-                {todayGregorian.year} م
+                {todayGregorian.day} {gregMonths[todayGregorian.month - 1]}{' '}
+                {todayGregorian.year}
+                {isEn ? '' : ' م'}
               </span>
             </div>
           </div>
@@ -603,13 +706,17 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
               <span className="block font-mono text-lg font-black leading-none tabular-nums">
                 {todayHijri.day}
               </span>
-              <span className="text-[10px] font-medium text-white/90">هجري</span>
+              <span className="text-[10px] font-medium text-white/90">
+                {tr('هجري', 'Hijri')}
+              </span>
             </div>
             <div className="rounded-xl bg-white/15 backdrop-blur-md px-3 py-1.5 text-center border border-white/20">
               <span className="block font-mono text-lg font-black leading-none tabular-nums">
                 {todayGregorian.day}
               </span>
-              <span className="text-[10px] font-medium text-white/90">ميلادي</span>
+              <span className="text-[10px] font-medium text-white/90">
+                {tr('ميلادي', 'Gregorian')}
+              </span>
             </div>
           </div>
         </div>
@@ -622,10 +729,10 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
           <button
             type="button"
             onClick={handlePrevMonth}
-            aria-label="الشهر السابق"
+            aria-label={tr('الشهر السابق', 'Previous month')}
             className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F3F5F8] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] text-[#181D24] dark:text-[#F1F4F8] hover:bg-black/5 transition-colors"
           >
-            <ChevronRight className="h-5 w-5" />
+            {isEn ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
           </button>
 
           <div className="text-center min-w-0 px-2">
@@ -633,28 +740,28 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
               <CalendarIcon className="h-4 w-4 shrink-0" style={{ color: primary }} />
               <span className="truncate">
                 {calendarSystem === 'hijri'
-                  ? `${HIJRI_MONTHS[hijriMonth - 1]} ${hijriYear} هـ`
-                  : `${GREGORIAN_MONTHS[gregMonth - 1]} ${gregYear} م`}
+                  ? `${hijriMonths[hijriMonth - 1]} ${hijriYear} ${tr('هـ', 'AH')}`
+                  : `${gregMonths[gregMonth - 1]} ${gregYear}${isEn ? '' : ' م'}`}
               </span>
             </h3>
             <p className="text-[11px] text-[#5B6472] dark:text-[#9BA4B2] tabular-nums truncate">
-              {secondarySpanLabel} · {monthDays.length} يوماً
+              {secondarySpanLabel} · {monthDays.length} {tr('يوماً', 'days')}
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleNextMonth}
-            aria-label="الشهر التالي"
+            aria-label={tr('الشهر التالي', 'Next month')}
             className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F3F5F8] dark:bg-[#12161A] border border-[#E6E8EC] dark:border-[#262C34] text-[#181D24] dark:text-[#F1F4F8] hover:bg-black/5 transition-colors"
           >
-            <ChevronLeft className="h-5 w-5" />
+            {isEn ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
           </button>
         </div>
 
         {/* Days Header */}
         <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[11px] sm:text-xs font-bold text-[#5B6472] dark:text-[#9BA4B2]">
-          {WEEKDAYS_AR.map((dayName) => (
+          {weekdaysHeader.map((dayName) => (
             <span key={dayName}>{dayName}</span>
           ))}
         </div>
@@ -680,12 +787,14 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
             const dualLabel =
               calendarSystem === 'hijri'
                 ? `${cell.gregorianDay}/${cell.gregorianMonth}`
-                : `${cell.hijriDay}/${cell.hijriMonth} هـ`;
+                : `${cell.hijriDay}/${cell.hijriMonth}${tr(' هـ', 'H')}`;
 
             const singleSecondaryLabel = event
-              ? event.shortLabel
+              ? isEn
+                ? event.enShortLabel
+                : event.shortLabel
               : isWhiteDay
-                ? 'بيضاء'
+                ? tr('بيضاء', 'White Day')
                 : '';
 
             return (
@@ -694,7 +803,11 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setSelectedDateKey(cell.dateKey)}
-                aria-label={`${WEEKDAYS_AR[cell.weekday]} ${cell.hijriDay} ${HIJRI_MONTHS[cell.hijriMonth - 1]} الموافق ${cell.gregorianDay} ${GREGORIAN_MONTHS[cell.gregorianMonth - 1]}`}
+                aria-label={
+                  isEn
+                    ? `${weekdaysFull[cell.weekday]}, ${cell.hijriDay} ${hijriMonths[cell.hijriMonth - 1]} / ${cell.gregorianDay} ${gregMonths[cell.gregorianMonth - 1]}`
+                    : `${WEEKDAYS_AR[cell.weekday]} ${cell.hijriDay} ${HIJRI_MONTHS[cell.hijriMonth - 1]} الموافق ${cell.gregorianDay} ${GREGORIAN_MONTHS[cell.gregorianMonth - 1]}`
+                }
                 className={`relative flex flex-col items-center justify-center rounded-2xl h-14 sm:h-16 border transition-all px-0.5 ${
                   isSelected
                     ? 'text-white shadow-md border-transparent font-bold'
@@ -726,7 +839,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
 
                 {(event || isWhiteDay) && (
                   <span
-                    className="absolute top-1.5 left-1.5 h-1.5 w-1.5 rounded-full"
+                    className={`absolute top-1.5 ${isEn ? 'right-1.5' : 'left-1.5'} h-1.5 w-1.5 rounded-full`}
                     style={{
                       backgroundColor: isSelected
                         ? '#FFFFFF'
@@ -745,19 +858,19 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
         <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#EEF0F3] dark:border-[#242A33] text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: primary }} />
-            <span>مناسبة إسلامية</span>
+            <span>{tr('مناسبة إسلامية', 'Islamic Event')}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-500" />
-            <span>الأيام البيض (13–15 هـ)</span>
+            <span>{tr('الأيام البيض (13–15 هـ)', 'White Days (13–15 AH)')}</span>
           </span>
           {showDualDates && (
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays className="h-3.5 w-3.5" style={{ color: primary }} />
               <span>
                 {calendarSystem === 'hijri'
-                  ? 'الأرقام السفلية: يوم/شهر ميلادي'
-                  : 'الأرقام السفلية: يوم/شهر هجري'}
+                  ? tr('الأرقام السفلية: يوم/شهر ميلادي', 'Sub-numbers: Gregorian day/month')
+                  : tr('الأرقام السفلية: يوم/شهر هجري', 'Sub-numbers: Hijri day/month')}
               </span>
             </span>
           )}
@@ -770,35 +883,42 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8] tabular-nums">
               {selectedWeekdayLabel} · {selectedCell.hijriDay}{' '}
-              {HIJRI_MONTHS[selectedCell.hijriMonth - 1]} {selectedCell.hijriYear} هـ
+              {hijriMonths[selectedCell.hijriMonth - 1]} {selectedCell.hijriYear}{' '}
+              {tr('هـ', 'AH')}
             </h3>
             <span className="text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
               {selectedCell.gregorianDay}{' '}
-              {GREGORIAN_MONTHS[selectedCell.gregorianMonth - 1]}{' '}
-              {selectedCell.gregorianYear} م
+              {gregMonths[selectedCell.gregorianMonth - 1]}{' '}
+              {selectedCell.gregorianYear}
+              {isEn ? '' : ' م'}
             </span>
           </div>
 
           {selectedEvent ? (
             <div className="rounded-2xl bg-[#F7F8FA] dark:bg-[#12161A] p-3.5 space-y-1">
               <p className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8]">
-                {selectedEvent.emoji} {selectedEvent.title}
+                {selectedEvent.emoji} {isEn ? selectedEvent.enTitle : selectedEvent.title}
               </p>
               <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
-                {selectedEvent.description}
+                {isEn ? selectedEvent.enDescription : selectedEvent.description}
               </p>
             </div>
           ) : selectedCell.hijriDay === 13 ||
             selectedCell.hijriDay === 14 ||
             selectedCell.hijriDay === 15 ? (
             <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
-              🌕 من الأيام البيض المستحب صيامها في كل شهر هجري.
+              {tr(
+                '🌕 من الأيام البيض المستحب صيامها في كل شهر هجري.',
+                '🌕 One of the blessed White Days recommended for fasting each Hijri month.'
+              )}
             </p>
           ) : (
             <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed">
-              {genderTheme.gender === 'female'
-                ? 'يوم مناسب لتنظيم مهامكِ المهنية والشخصية مع وردكِ اليومي.'
-                : 'يوم مناسب لتنظيم مهامك المهنية والشخصية مع وردك اليومي.'}
+              {isEn
+                ? 'A great day to organize your professional & personal tasks alongside your daily wird.'
+                : genderTheme.gender === 'female'
+                  ? 'يوم مناسب لتنظيم مهامكِ المهنية والشخصية مع وردكِ اليومي.'
+                  : 'يوم مناسب لتنظيم مهامك المهنية والشخصية مع وردك اليومي.'}
             </p>
           )}
         </div>
@@ -808,7 +928,7 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
       {monthEvents.length > 0 && (
         <div className="space-y-2.5">
           <h3 className="font-display text-sm sm:text-base font-bold text-[#181D24] dark:text-[#F1F4F8]">
-            مناسبات هذا الشهر
+            {tr('مناسبات هذا الشهر', 'Events This Month')}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {monthEvents.map(({ cell, event }) => (
@@ -816,19 +936,22 @@ export function HijriCalendarView({ genderTheme }: HijriCalendarViewProps) {
                 key={`${cell.dateKey}-${event.title}`}
                 type="button"
                 onClick={() => setSelectedDateKey(cell.dateKey)}
-                className="flex items-start gap-3 rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 text-right hover:shadow-sm transition-all"
+                className={`flex items-start gap-3 rounded-2xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-3.5 ${
+                  isEn ? 'text-left' : 'text-right'
+                } hover:shadow-sm transition-all`}
               >
                 <span className="text-xl shrink-0">{event.emoji}</span>
                 <div className="space-y-1 min-w-0">
                   <p className="font-display text-sm font-bold text-[#181D24] dark:text-[#F1F4F8] truncate">
-                    {event.title}
+                    {isEn ? event.enTitle : event.title}
                   </p>
                   <p className="text-[11px] font-medium text-[#5B6472] dark:text-[#9BA4B2] tabular-nums">
-                    {cell.hijriDay} {HIJRI_MONTHS[cell.hijriMonth - 1]} هـ ·{' '}
-                    {cell.gregorianDay} {GREGORIAN_MONTHS[cell.gregorianMonth - 1]} م
+                    {cell.hijriDay} {hijriMonths[cell.hijriMonth - 1]} {tr('هـ', 'AH')} ·{' '}
+                    {cell.gregorianDay} {gregMonths[cell.gregorianMonth - 1]}
+                    {isEn ? '' : ' م'}
                   </p>
                   <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2] leading-relaxed line-clamp-2">
-                    {event.description}
+                    {isEn ? event.enDescription : event.description}
                   </p>
                 </div>
               </button>

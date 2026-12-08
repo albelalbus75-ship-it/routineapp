@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { toDateKey } from '../data/defaults';
+import {
+  calculatePrayerTimes,
+  CITIES,
+  DEFAULT_PRAYER_SETTINGS,
+  normalizeHour,
+  PRAYER_STORAGE_KEY,
+  PrayerId,
+  PrayerSettings,
+} from '../components/PrayerTimesView';
+import { getLocalizedRoutineTitle, toDateKey } from '../data/defaults';
 import { DailyLog, RoutineItem, UserPreferences, WorkoutLog } from '../types/routine';
+import { playAdhanAudio, playAlertSound } from '../utils/notificationSounds';
 
-export type DailyReminderType = 'water' | 'routine' | 'workout';
+export type DailyReminderType = 'water' | 'routine' | 'workout' | 'prayer';
 
 export interface DailyReminderAlert {
   id: string;
@@ -13,6 +23,7 @@ export interface DailyReminderAlert {
 }
 
 const FIRED_STORAGE_KEY = 'routineher_daily_reminders_fired_v1';
+const ADHAN_FIRED_STORAGE_KEY = 'routineher_adhan_fired_v1';
 
 /** تحويل وقت بصيغة HH:mm إلى عدد الدقائق منذ منتصف الليل */
 function timeToMinutes(hhmm?: string): number {
@@ -28,37 +39,10 @@ function isWithinDndWindow(nowMinutes: number, dndFrom?: string, dndTo?: string)
   const fromMin = timeToMinutes(dndFrom);
   const toMin = timeToMinutes(dndTo);
   if (fromMin === toMin) return false;
-  // إذا امتدت فترة عدم الإزعاج عبر منتصف الليل (مثلاً 22:00 إلى 04:00)
   if (fromMin > toMin) {
     return nowMinutes >= fromMin || nowMinutes < toMin;
   }
   return nowMinutes >= fromMin && nowMinutes < toMin;
-}
-
-/** تشغيل نغمة تنبيه هادئة محلياً عبر Web Audio API دون إنترنت */
-function playGentleChime() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    [523.25, 659.25].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-      gain.gain.setValueAtTime(0.08, now + idx * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.25);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.14);
-      osc.stop(now + idx * 0.14 + 0.26);
-    });
-  } catch {
-    // تجاهل أي قيود صوتية من المتصفح
-  }
 }
 
 interface UseDailyRemindersArgs {
@@ -69,8 +53,8 @@ interface UseDailyRemindersArgs {
 }
 
 /**
- * خطاف التذكير اليومي الشامل (الماء + المهام اليومية + التمارين)
- * يعمل محلياً دون الحاجة للاتصال بالإنترنت ويحترم ساعات عدم الإزعاج.
+ * خطاف التذكير اليومي الشامل (الماء + المهام اليومية + التمارين + مواعيد الأذان)
+ * يعمل محلياً دون الحاجة للاتصال بالإنترنت ويدعم الأصوات والتنبيهات الإسلامية والأذان.
  */
 export function useDailyReminders({
   preferences,
@@ -79,21 +63,42 @@ export function useDailyReminders({
   workoutLogs,
 }: UseDailyRemindersArgs) {
   const [activeAlert, setActiveAlert] = useState<DailyReminderAlert | null>(null);
+  const lang = preferences.language === 'en' ? 'en' : 'ar';
+  const isEn = lang === 'en';
 
   const triggerReminder = useCallback(
-    (type: DailyReminderType, customBody?: string, isTest = false) => {
-      const titleMap: Record<DailyReminderType, string> = {
-        water: '💧 تذكير شرب الماء',
-        routine: '📋 تذكير المهام اليومية',
-        workout: '💪 وقت النشاط والتمارين',
-      };
-      const defaultBodyMap: Record<DailyReminderType, string> = {
-        water: `شربت حتى الآن ${todayLog.waterGlasses} من ${todayLog.waterGoal} أكواب — خذ رشفة ماء الآن.`,
-        routine: 'لديك مهام مجدولة بانتظار الإنجاز ضمن روتينك اليومي.',
-        workout: 'خصص بضع دقائق للحركة والتمارين للحفاظ على نشاطك اليومي.',
-      };
+    (type: DailyReminderType, customBody?: string, isTest = false, customTitle?: string) => {
+      const titleMap: Record<DailyReminderType, string> = isEn
+        ? {
+            water: '💧 Water Hydration Reminder',
+            routine: '📋 Daily Routine Reminder',
+            workout: '💪 Time to Move & Work Out',
+            prayer: '🕌 Prayer Time & Adhan',
+          }
+        : {
+            water: '💧 تذكير شرب الماء',
+            routine: '📋 تذكير المهام اليومية',
+            workout: '💪 وقت النشاط والتمارين',
+            prayer: '🕌 حان الآن موعد الصلاة والأذان',
+          };
+      const defaultBodyMap: Record<DailyReminderType, string> = isEn
+        ? {
+            water: `You drank ${todayLog.waterGlasses} of ${todayLog.waterGoal} glasses so far — take a sip now.`,
+            routine: 'You have scheduled tasks waiting in your daily routine.',
+            workout: 'Take a few minutes to move and keep your daily energy flowing.',
+            prayer: 'Hayya ala as-Salah • Hayya ala al-Falah',
+          }
+        : {
+            water: `شربت حتى الآن ${todayLog.waterGlasses} من ${todayLog.waterGoal} أكواب — خذ رشفة ماء الآن.`,
+            routine: 'لديك مهام مجدولة بانتظار الإنجاز ضمن روتينك اليومي.',
+            workout: 'خصص بضع دقائق للحركة والتمارين للحفاظ على نشاطك اليومي.',
+            prayer: 'حيّ على الصلاة • حيّ على الفلاح',
+          };
 
-      const title = isTest ? `${titleMap[type]} (معاينة)` : titleMap[type];
+      const baseTitle = customTitle ?? titleMap[type];
+      const title = isTest
+        ? `${baseTitle} (${isEn ? 'Preview' : 'معاينة'})`
+        : baseTitle;
       const body = customBody ?? defaultBodyMap[type];
 
       setActiveAlert({
@@ -104,8 +109,8 @@ export function useDailyReminders({
         triggeredAt: Date.now(),
       });
 
-      if (preferences.tasbeehSoundEnabled !== false) {
-        playGentleChime();
+      if (type !== 'prayer' && preferences.tasbeehSoundEnabled !== false) {
+        playAlertSound();
       }
 
       if (
@@ -116,8 +121,8 @@ export function useDailyReminders({
         try {
           new Notification(title, {
             body,
-            dir: 'rtl',
-            lang: 'ar',
+            dir: isEn ? 'ltr' : 'rtl',
+            lang,
             tag: isTest ? `daily_test_${type}` : `daily_${type}`,
           });
         } catch {
@@ -125,7 +130,7 @@ export function useDailyReminders({
         }
       }
     },
-    [todayLog.waterGlasses, todayLog.waterGoal, preferences.tasbeehSoundEnabled]
+    [todayLog.waterGlasses, todayLog.waterGoal, preferences.tasbeehSoundEnabled, isEn, lang]
   );
 
   const dismissAlert = useCallback(() => {
@@ -133,10 +138,87 @@ export function useDailyReminders({
   }, []);
 
   useEffect(() => {
-    if (!preferences.notificationsEnabled) return;
+    const checkPrayerAdhan = (now: Date) => {
+      try {
+        const rawSettings = window.localStorage.getItem(PRAYER_STORAGE_KEY);
+        const settings: PrayerSettings = rawSettings
+          ? { ...DEFAULT_PRAYER_SETTINGS, ...JSON.parse(rawSettings) }
+          : DEFAULT_PRAYER_SETTINGS;
+
+        if (settings.adhanTone === 'silent') return;
+
+        const city = CITIES.find((c) => c.id === settings.cityId) ?? CITIES[0];
+        const lat =
+          settings.cityId === 'gps' && settings.customLat !== undefined
+            ? settings.customLat
+            : city.lat;
+        const lng =
+          settings.cityId === 'gps' && settings.customLng !== undefined
+            ? settings.customLng
+            : city.lng;
+        const utcOffset =
+          settings.cityId === 'gps' && settings.customOffset !== undefined
+            ? settings.customOffset
+            : city.utcOffset;
+
+        const times = calculatePrayerTimes(now, lat, lng, utcOffset, settings.calcMethod);
+        const utcHours =
+          now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+        const currentCityHour = normalizeHour(utcHours + utcOffset);
+        const nowTotalMin = Math.floor(currentCityHour * 60);
+        const dateKey = now.toISOString().slice(0, 10);
+
+        let adhanFired: Record<string, boolean> = {};
+        try {
+          const rawFired = window.localStorage.getItem(ADHAN_FIRED_STORAGE_KEY);
+          adhanFired = rawFired ? JSON.parse(rawFired) : {};
+        } catch {}
+
+        const prayerNames: { id: PrayerId; ar: string; en: string }[] = [
+          { id: 'fajr', ar: 'الفجر', en: 'Fajr' },
+          { id: 'dhuhr', ar: 'الظهر', en: 'Dhuhr' },
+          { id: 'asr', ar: 'العصر', en: 'Asr' },
+          { id: 'maghrib', ar: 'المغرب', en: 'Maghrib' },
+          { id: 'isha', ar: 'العشاء', en: 'Isha' },
+        ];
+
+        for (const p of prayerNames) {
+          if (!settings.enabledAlerts[p.id]) continue;
+          const prayerMin = Math.round(times[p.id] * 60) % (24 * 60);
+          const triggerMin = (prayerMin - settings.reminderBeforeMin + 24 * 60) % (24 * 60);
+          const fireKey = `${dateKey}_${p.id}_${settings.reminderBeforeMin}`;
+
+          if (nowTotalMin === triggerMin && !adhanFired[fireKey]) {
+            adhanFired[fireKey] = true;
+            try {
+              window.localStorage.setItem(ADHAN_FIRED_STORAGE_KEY, JSON.stringify(adhanFired));
+            } catch {}
+
+            playAdhanAudio(settings.adhanTone);
+            const pName = isEn ? p.en : p.ar;
+            triggerReminder(
+              'prayer',
+              isEn
+                ? `Hayya ala as-Salah • It is time for ${pName} prayer.`
+                : `حيّ على الصلاة • حان الآن موعد صلاة ${pName}.`,
+              false,
+              isEn ? `🕌 ${pName} Adhan` : `🕌 أذان صلاة ${pName}`
+            );
+            break;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
 
     const checkReminders = () => {
       const now = new Date();
+      // فحص مواعيد الأذان دائماً في كل صفحات التطبيق
+      checkPrayerAdhan(now);
+
+      if (!preferences.notificationsEnabled) return;
+
       const nowMinutes = now.getHours() * 60 + now.getMinutes();
       const todayKey = toDateKey(now);
       const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
@@ -184,9 +266,12 @@ export function useDailyReminders({
           const rKey = `${todayKey}_routine_${scheduledCheckTime}`;
           if (!firedMap[rKey]) {
             saveFired(rKey, Date.now());
+            const firstTitle = getLocalizedRoutineTitle(pendingToday[0], lang);
             triggerReminder(
               'routine',
-              `لديك ${pendingToday.length} مهام متبقية اليوم — أقربها "${pendingToday[0].title}".`
+              isEn
+                ? `You have ${pendingToday.length} tasks remaining today — next up: "${firstTitle}".`
+                : `لديك ${pendingToday.length} مهام متبقية اليوم — أقربها "${firstTitle}".`
             );
             return;
           }
@@ -201,9 +286,12 @@ export function useDailyReminders({
           const uKey = `${todayKey}_upcoming_${upcoming.id}`;
           if (!firedMap[uKey]) {
             saveFired(uKey, Date.now());
+            const upTitle = getLocalizedRoutineTitle(upcoming, lang);
             triggerReminder(
               'routine',
-              `حان وقت مهمة "${upcoming.title}" (${upcoming.scheduledTime}).`
+              isEn
+                ? `It's time for "${upTitle}" (${upcoming.scheduledTime}).`
+                : `حان وقت مهمة "${upTitle}" (${upcoming.scheduledTime}).`
             );
             return;
           }
@@ -233,7 +321,6 @@ export function useDailyReminders({
         const intervalMs = intervalHours * 60 * 60 * 1000;
         const lastWaterTs = firedMap[`water_last_${todayKey}`] ?? 0;
         if (lastWaterTs === 0) {
-          // تهيئة أول نقطة مرجعية دون إزعاج فوري عند الفتح
           saveFired(`water_last_${todayKey}`, Date.now());
         } else if (Date.now() - lastWaterTs >= intervalMs) {
           saveFired(`water_last_${todayKey}`, Date.now());
@@ -243,7 +330,7 @@ export function useDailyReminders({
     };
 
     checkReminders();
-    const id = window.setInterval(checkReminders, 30_000);
+    const id = window.setInterval(checkReminders, 20_000);
     return () => window.clearInterval(id);
   }, [
     preferences.notificationsEnabled,
@@ -261,6 +348,8 @@ export function useDailyReminders({
     todayLog.waterGoal,
     workoutLogs,
     triggerReminder,
+    isEn,
+    lang,
   ]);
 
   return {
