@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "587943199508",
+    "project_id": "ornate-camera-7w2pc",
+    "storage_bucket": "ornate-camera-7w2pc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:587943199508:android:e053defd6c1edba0837801",
+        "android_client_info": {
+          "package_name": "com.albahri.routineapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "587943199508-jt3sgh8ee7k5k15p6fh5203qp9s2rlki.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKBYR5k8hHYVdcfhaCSNbBuPEgHdtP6WE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "587943199508-jt3sgh8ee7k5k15p6fh5203qp9s2rlki.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
