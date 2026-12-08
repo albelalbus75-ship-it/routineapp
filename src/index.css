@@ -2,10 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-display: "Cairo", "Tajawal", "Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "Tajawal", "Cairo", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-arabic: "Amiri Quran", "IBM Plex Sans Arabic", serif;
+  --font-arabic: "Amiri Quran", "Cairo", "Tajawal", serif;
 
   --color-plum-50: #F8F2F6;
   --color-plum-100: #EFE2EB;

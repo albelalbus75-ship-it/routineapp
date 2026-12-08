@@ -631,9 +631,76 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AppVersionConfig": {
+      "title": "AppVersionConfig",
+      "description": "إعدادات إصدار التطبيق والتحديثات المباشرة في app_config/version",
+      "type": "object",
+      "properties": {
+        "latestVersionCode": {
+          "type": "integer",
+          "description": "رقم البناء الأحدث للتطبيق مثل 4"
+        },
+        "latestVersionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9]+(\\.[0-9]+)*$",
+          "description": "اسم أحدث إصدار متاح للتطبيق مثل 1.3"
+        },
+        "apkUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "رابط تحميل ملف APK من GitHub Releases"
+        },
+        "whatsNew": {
+          "type": "array",
+          "description": "قائمة نصية بما الجديد في هذا التحديث"
+        },
+        "forceUpdate": {
+          "type": "boolean",
+          "description": "هل التحديث إجباري ويخفي زر لاحقاً"
+        },
+        "latestVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "changelog": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "latestVersionCode",
+        "latestVersionName",
+        "apkUrl",
+        "whatsNew",
+        "forceUpdate"
+      ]
     }
   },
   "firestore": {
+    "/app_config/{docId}": {
+      "schema": { "$ref": "#/entities/AppVersionConfig" },
+      "description": "إعدادات إصدار التطبيق والتحديث المباشر (app_config/version)"
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserDocument" },
       "description": "مستند المستخدم الرئيسي والتفضيلات وإعدادات الدورة والتصنيفات"

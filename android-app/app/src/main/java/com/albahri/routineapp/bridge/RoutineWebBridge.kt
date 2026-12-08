@@ -173,6 +173,31 @@ class RoutineWebBridge(
     }
 
     @JavascriptInterface
+    fun getAppVersionCode(): Int {
+        return BuildConfig.VERSION_CODE
+    }
+
+    @JavascriptInterface
+    fun getAppVersionName(): String {
+        return BuildConfig.VERSION_NAME
+    }
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String) {
+        val clean = url.trim()
+        if (clean.isEmpty()) return
+        mainHandler.post {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(clean)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun isOffline(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = cm.activeNetwork ?: return true

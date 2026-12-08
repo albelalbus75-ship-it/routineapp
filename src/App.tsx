@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BellRing, Pause, Play, X } from 'lucide-react';
 import { AdhkarView } from './components/AdhkarView';
+import { AppUpdateDialog } from './components/AppUpdateDialog';
 import { AsmaAllahView } from './components/AsmaAllahView';
 import { FitnessView } from './components/FitnessView';
 import { FloatingBottomBar } from './components/FloatingBottomBar';
@@ -25,6 +26,7 @@ import { QiblaCompassView } from './components/QiblaCompassView';
 import { QuranView } from './components/QuranView';
 import { RhythmView } from './components/RhythmView';
 import { RoutineEditorSheet } from './components/RoutineEditorSheet';
+import { RoutineProSuite } from './components/RoutineProSuite';
 import { RoutinesView } from './components/RoutinesView';
 import { SelfCareScreen } from './components/SelfCareScreen';
 import { SettingsView } from './components/SettingsView';
@@ -50,6 +52,16 @@ import type { AppLanguage } from './i18n/translations';
 import { AppTab, Gender, RoutineItem, RoutineTemplate } from './types/routine';
 import { QuranLastRead, SurahMeta } from './types/quran';
 import { SpiritualSectionType } from './types/spiritual';
+import {
+  AppVersionConfig,
+  ensureAppVersionDocInFirestore,
+  fetchAppVersionConfig,
+  getCurrentAppVersionCode,
+  getCurrentAppVersionName,
+  hasCheckedUpdateInThisSession,
+  isUpdateAvailable,
+  markUpdateCheckedInThisSession,
+} from './services/appUpdateService';
 import { stopAdhanAudio } from './utils/notificationSounds';
 import { emitSaveToast } from './utils/saveToast';
 import { registerSW } from 'virtual:pwa-register';
@@ -97,19 +109,17 @@ export default function App() {
     deleteFocusSession,
   } = useRoutineStore();
 
+  const [routineProMode, setRoutineProMode] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [spiritualSubSection, setSpiritualSubSection] = useState<'hub' | SpiritualSectionType>('hub');
   const [selectedSurah, setSelectedSurah] = useState<SurahMeta | null>(null);
   const [historyStack, setHistoryStack] = useState<NavSnapshot[]>([]);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      return Boolean(localStorage.getItem('smart_salary_active_session_user'));
-    } catch {
-      return false;
-    }
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [manualLocked, setManualLocked] = useState<boolean>(false);
   const [showDeveloperContact, setShowDeveloperContact] = useState<boolean>(false);
+  const [activeUpdateConfig, setActiveUpdateConfig] = useState<AppVersionConfig | null>(null);
+  const [updateDialogOpen, setUpdateDialogOpen] = useState<boolean>(false);
+  const startupUpdateCheckedRef = useRef<boolean>(false);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [timerRoutine, setTimerRoutine] = useState<RoutineItem | null>(null);
@@ -276,6 +286,36 @@ export default function App() {
     }
   }, [authReady, firebaseUser, manualLocked]);
 
+  // ضمان وجود مستند app_config/version في Firestore عند تسجيل الدخول
+  useEffect(() => {
+    if (authReady && firebaseUser) {
+      void ensureAppVersionDocInFirestore();
+    }
+  }, [authReady, firebaseUser]);
+
+  // فحص وجود تحديث جديد مرة واحدة فقط عند فتح التطبيق (مقارنة versionCode الحالي مع latestVersionCode في Firestore)
+  useEffect(() => {
+    if (!authReady) return;
+    if (startupUpdateCheckedRef.current || hasCheckedUpdateInThisSession()) return;
+    startupUpdateCheckedRef.current = true;
+    markUpdateCheckedInThisSession();
+
+    let cancelled = false;
+    void (async () => {
+      const config = await fetchAppVersionConfig();
+      if (cancelled || !config) return;
+      const currentCode = getCurrentAppVersionCode();
+      if (isUpdateAvailable(currentCode, config)) {
+        setActiveUpdateConfig(config);
+        setUpdateDialogOpen(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady]);
+
   if (syncError) {
     throw syncError;
   }
@@ -333,6 +373,14 @@ export default function App() {
           isOpen={showDeveloperContact}
           onClose={() => setShowDeveloperContact(false)}
         />
+        <AppUpdateDialog
+          isOpen={updateDialogOpen}
+          currentVersionName={getCurrentAppVersionName()}
+          currentVersionCode={getCurrentAppVersionCode()}
+          versionConfig={activeUpdateConfig}
+          accentColor={genderTheme.primaryColor}
+          onDismiss={() => setUpdateDialogOpen(false)}
+        />
       </LanguageProvider>
     );
   }
@@ -383,48 +431,110 @@ export default function App() {
   return (
     <LanguageProvider language={activeLang} onChangeLanguage={handleChangeLanguage}>
       <AppShellLocalizedWrapper>
-        <NavigationDrawer
-          activeTab={activeTab}
-          activeSpiritualSection={spiritualSubSection}
-          onSelectTab={handleSelectTab}
-          onSelectSpiritualSection={handleSelectSpiritualSection}
-          canGoBack={canGoBack}
-          onStepBack={handleStepBack}
-          onOpenNewRoutine={handleOpenNewRoutine}
-          userName={
-            state.user.name && state.user.name !== 'المستخدم'
-              ? state.user.name
-              : activeLang === 'en'
-                ? 'User'
-                : 'المستخدم'
-          }
-          streakDays={routineStreakDays}
-          completedToday={completedTodayCount}
-          totalToday={scheduledToday}
-          isDarkTheme={state.preferences.theme === 'dark'}
-          onThemeToggle={(dark) =>
-            updatePreferences({ theme: dark ? 'dark' : 'light' })
-          }
-          genderTheme={genderTheme}
-          onSwitchGender={handleSwitchGender}
-          onReopenSetup={() => setShowSetupScreen(true)}
-          onOpenContact={() => setShowDeveloperContact(true)}
-          onLockApp={() => {
-            setManualLocked(true);
-            setIsAuthenticated(false);
-          }}
-          hideGenderSwitch={true}
-        />
-
-        <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-24">
-          {authReady && !firebaseUser && (
-            <CloudSyncBanner
-              accentColor={genderTheme.primaryColor}
-              onSignIn={() => {
-                void signInWithGoogle().catch(() => {});
+        {routineProMode ? (
+          <>
+            <RoutineProSuite
+              onOpenClassicScreen={(tab) => {
+                setRoutineProMode(false);
+                handleSelectTab(tab);
+              }}
+              onOpenSupport={() => setShowDeveloperContact(true)}
+              onOpenAccountLock={() => {
+                setManualLocked(true);
+                setIsAuthenticated(false);
               }}
             />
-          )}
+
+            <FloatingQuranPlayer
+              audio={quranAudio}
+              activeTab={activeTab}
+              genderTheme={genderTheme}
+              onSelectSurah={(surah) => {
+                setRoutineProMode(false);
+                handleSelectSurah(surah);
+              }}
+            />
+
+            <DraggableTasbeehWidget isQuranPlaying={quranAudio.isPlaying} />
+            <OfflineIndicator syncStatus={syncStatus} />
+
+            <DeveloperContactModal
+              isOpen={showDeveloperContact}
+              onClose={() => setShowDeveloperContact(false)}
+              onOpenLockScreen={() => {
+                setShowDeveloperContact(false);
+                setManualLocked(true);
+                setIsAuthenticated(false);
+              }}
+            />
+            <AppUpdateDialog
+              isOpen={updateDialogOpen}
+              currentVersionName={getCurrentAppVersionName()}
+              currentVersionCode={getCurrentAppVersionCode()}
+              versionConfig={activeUpdateConfig}
+              accentColor="#D4AF37"
+              onDismiss={() => setUpdateDialogOpen(false)}
+            />
+          </>
+        ) : (
+          <>
+            <div
+              dir="rtl"
+              className="sticky top-0 z-50 bg-[#0F0F10] border-b border-[#D4AF37]/40 px-4 py-2.5 flex items-center justify-between"
+            >
+              <span className="text-xs font-bold text-zinc-300">
+                أدوات Routine Pro المتقدمة (المصحف، مواقيت الصلاة، الإعدادات)
+              </span>
+              <button
+                type="button"
+                onClick={() => setRoutineProMode(true)}
+                className="rounded-xl bg-[#D4AF37] px-3.5 py-1.5 text-xs font-black text-[#0F0F10] hover:brightness-110 transition cursor-pointer"
+              >
+                ← العودة إلى Routine Pro
+              </button>
+            </div>
+            <NavigationDrawer
+              activeTab={activeTab}
+              activeSpiritualSection={spiritualSubSection}
+              onSelectTab={handleSelectTab}
+              onSelectSpiritualSection={handleSelectSpiritualSection}
+              canGoBack={canGoBack}
+              onStepBack={handleStepBack}
+              onOpenNewRoutine={handleOpenNewRoutine}
+              userName={
+                state.user.name && state.user.name !== 'المستخدم'
+                  ? state.user.name
+                  : activeLang === 'en'
+                    ? 'User'
+                    : 'المستخدم'
+              }
+              streakDays={routineStreakDays}
+              completedToday={completedTodayCount}
+              totalToday={scheduledToday}
+              isDarkTheme={state.preferences.theme === 'dark'}
+              onThemeToggle={(dark) =>
+                updatePreferences({ theme: dark ? 'dark' : 'light' })
+              }
+              genderTheme={genderTheme}
+              onSwitchGender={handleSwitchGender}
+              onReopenSetup={() => setShowSetupScreen(true)}
+              onOpenContact={() => setShowDeveloperContact(true)}
+              onLockApp={() => {
+                setManualLocked(true);
+                setIsAuthenticated(false);
+              }}
+              hideGenderSwitch={true}
+            />
+
+            <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-24">
+              {authReady && !firebaseUser && (
+                <CloudSyncBanner
+                  accentColor={genderTheme.primaryColor}
+                  onSignIn={() => {
+                    void signInWithGoogle().catch(() => {});
+                  }}
+                />
+              )}
         <AnimatePresence mode="wait">
           <motion.div
             key={`${activeTab}-${spiritualSubSection}-${selectedSurah?.number ?? 'list'}-${state.user.gender}`}
@@ -676,6 +786,10 @@ export default function App() {
                 onUpsertCategory={upsertCategory}
                 onDeleteCategory={deleteCategory}
                 onOpenContact={() => setShowDeveloperContact(true)}
+                onTriggerUpdateDialog={(config) => {
+                  setActiveUpdateConfig(config);
+                  setUpdateDialogOpen(true);
+                }}
               />
             )}
           </motion.div>
@@ -839,6 +953,16 @@ export default function App() {
           setIsAuthenticated(false);
         }}
       />
+      <AppUpdateDialog
+        isOpen={updateDialogOpen}
+        currentVersionName={getCurrentAppVersionName()}
+        currentVersionCode={getCurrentAppVersionCode()}
+        versionConfig={activeUpdateConfig}
+        accentColor={genderTheme.primaryColor}
+        onDismiss={() => setUpdateDialogOpen(false)}
+      />
+          </>
+        )}
       </AppShellLocalizedWrapper>
     </LanguageProvider>
   );

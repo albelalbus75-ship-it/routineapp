@@ -462,7 +462,84 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAppVersionConfig(data) {
+      return data.keys().hasAll([
+          'latestVersionCode',
+          'latestVersionName',
+          'apkUrl',
+          'whatsNew',
+          'forceUpdate'
+        ]) &&
+        data.keys().hasOnly([
+          'latestVersionCode',
+          'latestVersionName',
+          'apkUrl',
+          'whatsNew',
+          'forceUpdate',
+          'latestVersion',
+          'changelog',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isNumberInRange(data.latestVersionCode, 1, 1000000) &&
+        data.latestVersionName is string &&
+        data.latestVersionName.size() >= 1 &&
+        data.latestVersionName.size() <= 32 &&
+        data.latestVersionName.matches('^[0-9]+(\\.[0-9]+)*$') &&
+        data.apkUrl is string &&
+        data.apkUrl.size() >= 1 &&
+        data.apkUrl.size() <= 1000 &&
+        data.whatsNew is list &&
+        data.whatsNew.size() >= 1 &&
+        data.whatsNew.size() <= 30 &&
+        data.whatsNew[0] is string &&
+        data.whatsNew[0].size() >= 1 &&
+        data.whatsNew[0].size() <= 300 &&
+        data.forceUpdate is bool &&
+        (!('latestVersion' in data) || (
+          data.latestVersion is string &&
+          data.latestVersion.size() >= 1 &&
+          data.latestVersion.size() <= 32
+        )) &&
+        (!('changelog' in data) || (
+          data.changelog is string &&
+          data.changelog.size() <= 4000
+        )) &&
+        (!('updatedBy' in data) || (
+          data.updatedBy is string &&
+          data.updatedBy.size() >= 1 &&
+          data.updatedBy.size() <= 128 &&
+          data.updatedBy == request.auth.uid
+        )) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     // 4. Collection Match Blocks
+    match /app_config/{docId} {
+      allow get: if docId == 'version';
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        docId == 'version' &&
+        isValidAppVersionConfig(incoming());
+      allow update: if isVerifiedUser() &&
+        docId == 'version' &&
+        isValidAppVersionConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'latestVersionCode',
+          'latestVersionName',
+          'apkUrl',
+          'whatsNew',
+          'forceUpdate',
+          'latestVersion',
+          'changelog',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;

@@ -15,6 +15,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  RefreshCw,
   Share2,
   ShieldAlert,
   Smartphone,
@@ -33,6 +34,15 @@ import { DailyReminderType } from '../hooks/useDailyReminders';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type { CloudSyncStatus } from '../hooks/useRoutineStore';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  AppVersionConfig,
+  DEFAULT_APP_VERSION_CONFIG,
+  fetchAppVersionConfig,
+  getCurrentAppVersionCode,
+  getCurrentAppVersionName,
+  isUpdateAvailable,
+  saveAppVersionConfigToFirestore,
+} from '../services/appUpdateService';
 import { CategoryConfig, Gender, RoutineItem, UserPreferences, UserProfile } from '../types/routine';
 import { CategoriesManagerModal } from './CategoriesManagerModal';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -70,6 +80,7 @@ interface SettingsViewProps {
   onUpsertCategory: (key: string, label: string, colorHex: string) => void;
   onDeleteCategory: (key: string) => void;
   onOpenContact?: () => void;
+  onTriggerUpdateDialog?: (config: AppVersionConfig) => void;
 }
 
 export function SettingsView({
@@ -97,6 +108,7 @@ export function SettingsView({
   onUpsertCategory,
   onDeleteCategory,
   onOpenContact,
+  onTriggerUpdateDialog,
 }: SettingsViewProps) {
   const isOnline = useOnlineStatus();
   const { lang, isEn, setLang, tr } = useLanguage();
@@ -117,6 +129,84 @@ export function SettingsView({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [upToDateBadgeVisible, setUpToDateBadgeVisible] = useState(false);
+  const [versionEditorOpen, setVersionEditorOpen] = useState(false);
+  const [isSavingVersionConfig, setIsSavingVersionConfig] = useState(false);
+  const [draftVersionConfig, setDraftVersionConfig] = useState<AppVersionConfig>(
+    DEFAULT_APP_VERSION_CONFIG
+  );
+
+  const currentAppVersionName = getCurrentAppVersionName();
+  const currentAppVersionCode = getCurrentAppVersionCode();
+
+  const handleManualUpdateCheck = async () => {
+    setIsCheckingUpdate(true);
+    setUpToDateBadgeVisible(false);
+    try {
+      const config = await fetchAppVersionConfig();
+      if (!config) {
+        setStatusMessage({
+          type: 'error',
+          text: tr(
+            'تعذر التحقق من التحديث حالياً. تأكد من اتصالك بالإنترنت.',
+            'Could not check for updates right now. Please check your internet connection.'
+          ),
+        });
+        return;
+      }
+
+      setDraftVersionConfig(config);
+
+      if (isUpdateAvailable(currentAppVersionCode, config)) {
+        if (onTriggerUpdateDialog) {
+          onTriggerUpdateDialog(config);
+        }
+        setStatusMessage({
+          type: 'success',
+          text: tr(
+            `تحديث جديد متوفر 🎉 - نسخة ${config.latestVersionName}`,
+            `New update available 🎉 - v${config.latestVersionName}`
+          ),
+        });
+      } else {
+        setUpToDateBadgeVisible(true);
+        setStatusMessage({
+          type: 'success',
+          text: tr('أنت على أحدث نسخة ✅', 'أنت على أحدث نسخة ✅'),
+        });
+      }
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
+  const handleSaveCloudVersionConfig = async () => {
+    setIsSavingVersionConfig(true);
+    try {
+      const saved = await saveAppVersionConfigToFirestore(draftVersionConfig);
+      if (saved) {
+        setStatusMessage({
+          type: 'success',
+          text: tr(
+            'تم حفظ إعدادات التحديث في Firestore (app_config/version) بنجاح ✓',
+            'Saved update config in Firestore (app_config/version) ✓'
+          ),
+        });
+        setVersionEditorOpen(false);
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: tr(
+            'يرجى تسجيل الدخول بحساب السحابة لحفظ إعدادات app_config/version.',
+            'Please sign in to save app_config/version in Firestore.'
+          ),
+        });
+      }
+    } finally {
+      setIsSavingVersionConfig(false);
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1271,21 +1361,199 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 8. About App */}
+      {/* 8. قسم التطبيق (App Section & Update Check) */}
       <section className="rounded-3xl bg-white dark:bg-[#171B20] border border-[#E6E8EC] dark:border-[#262C34] p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
-            <Info className="h-5 w-5" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6B46C1]/10 text-[#6B46C1] dark:text-[#C5B0F2]">
+              <Info className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
+                {tr('التطبيق', 'التطبيق')}
+              </h2>
+              <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
+                {tr(
+                  `رقم النسخة الحالية: ${currentAppVersionName} (versionCode: ${currentAppVersionCode})`,
+                  `Current Version: ${currentAppVersionName} (versionCode: ${currentAppVersionCode})`
+                )}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#181D24] dark:text-[#F1F4F8]">
-              {tr('حول التطبيق (About)', 'About App')}
-            </h2>
-            <p className="text-xs text-[#5B6472] dark:text-[#9BA4B2]">
-              {genderTheme.appName} {genderTheme.emoji} v1.0.0 — {genderTheme.tagline}
-            </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isCheckingUpdate}
+              onClick={() => void handleManualUpdateCheck()}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              style={{ backgroundColor: genderTheme.primaryColor }}
+            >
+              <RefreshCw className={`h-4 w-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+              <span>
+                {isCheckingUpdate
+                  ? tr('جاري الفحص...', 'Checking...')
+                  : tr('التحقق من وجود تحديث', 'التحقق من وجود تحديث')}
+              </span>
+            </button>
+
+            {firebaseUser && (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!versionEditorOpen) {
+                    const existing = await fetchAppVersionConfig();
+                    if (existing) setDraftVersionConfig(existing);
+                  }
+                  setVersionEditorOpen((prev) => !prev);
+                }}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#1E232A] px-3 py-2 text-xs font-semibold text-[#5B6472] dark:text-[#9BA4B2] hover:bg-[#EFF2F5] dark:hover:bg-[#262C35] cursor-pointer"
+              >
+                {tr('إعدادات إصدار السحابة', 'Cloud Version Config')}
+              </button>
+            )}
           </div>
         </div>
+
+        {/* بطاقة تفاصيل النسخة الحالية وحالة التحديث */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F7F8FA] dark:bg-[#1E232A] border border-[#E6E8EC] dark:border-[#2A313C] px-4 py-3">
+          <div className="flex items-center gap-2 text-xs text-[#181D24] dark:text-[#F1F4F8]">
+            <span className="font-semibold">
+              {tr('رقم النسخة الحالية:', 'Current Version:')}
+            </span>
+            <span className="inline-flex items-center rounded-lg bg-white dark:bg-[#111418] border border-[#DCE0E6] dark:border-[#2F3742] px-2.5 py-0.5 font-mono font-bold">
+              v{currentAppVersionName} (#{currentAppVersionCode})
+            </span>
+          </div>
+
+          {upToDateBadgeVisible && (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              {tr('أنت على أحدث نسخة ✅', 'أنت على أحدث نسخة ✅')}
+            </span>
+          )}
+        </div>
+
+        {/* محرر مستند app_config/version الاختياري للمطور */}
+        {versionEditorOpen && firebaseUser && (
+          <div className="rounded-2xl border border-[#DCE0E6] dark:border-[#2F3742] bg-[#F7F8FA] dark:bg-[#111418] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#181D24] dark:text-[#F1F4F8]">
+                {tr('مستند Firestore: app_config/version', 'Firestore Doc: app_config/version')}
+              </span>
+              <span className="font-mono text-[11px] text-[#5B6472] dark:text-[#9BA4B2]">
+                app_config/version
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                  latestVersionCode
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={draftVersionConfig.latestVersionCode}
+                  onChange={(e) =>
+                    setDraftVersionConfig((prev) => ({
+                      ...prev,
+                      latestVersionCode: Math.max(1, Number(e.target.value) || 1),
+                    }))
+                  }
+                  placeholder="4"
+                  className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                  latestVersionName
+                </label>
+                <input
+                  type="text"
+                  value={draftVersionConfig.latestVersionName}
+                  onChange={(e) =>
+                    setDraftVersionConfig((prev) => ({
+                      ...prev,
+                      latestVersionName: e.target.value,
+                    }))
+                  }
+                  placeholder="1.3"
+                  className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                  apkUrl (GitHub Releases)
+                </label>
+                <input
+                  type="url"
+                  value={draftVersionConfig.apkUrl}
+                  onChange={(e) =>
+                    setDraftVersionConfig((prev) => ({
+                      ...prev,
+                      apkUrl: e.target.value,
+                    }))
+                  }
+                  placeholder="https://github.com/..."
+                  className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#5B6472] dark:text-[#9BA4B2] mb-1">
+                whatsNew ({tr('قائمة ما الجديد - سطر لكل نقطة', "What's new - one item per line")})
+              </label>
+              <textarea
+                rows={3}
+                value={draftVersionConfig.whatsNew.join('\n')}
+                onChange={(e) =>
+                  setDraftVersionConfig((prev) => ({
+                    ...prev,
+                    whatsNew: e.target.value
+                      .split(/\r?\n/)
+                      .map((line) => line.replace(/^[\s•✅✨\-*]+/, ''))
+                      .filter((line) => line.trim().length > 0),
+                  }))
+                }
+                className="w-full rounded-xl border border-[#DCE0E6] dark:border-[#2F3742] bg-white dark:bg-[#171B20] px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draftVersionConfig.forceUpdate}
+                  onChange={(e) =>
+                    setDraftVersionConfig((prev) => ({
+                      ...prev,
+                      forceUpdate: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 rounded accent-[#6B2D5C]"
+                />
+                <span>
+                  forceUpdate ({tr('تحديث إجباري وإخفاء زر لاحقاً', 'Force update & hide Later')})
+                </span>
+              </label>
+
+              <button
+                type="button"
+                disabled={isSavingVersionConfig}
+                onClick={() => void handleSaveCloudVersionConfig()}
+                className="rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                style={{ backgroundColor: genderTheme.primaryColor }}
+              >
+                {isSavingVersionConfig
+                  ? tr('جاري الحفظ...', 'Saving...')
+                  : tr('حفظ في Firestore', 'Save to Firestore')}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-3 pt-2">
           <a
