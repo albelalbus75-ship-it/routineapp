@@ -7,3 +7,9 @@ local.properties
 *.apk
 *.aab
 web-shell/node_modules/
+
+# Keep Firebase config & Release Keystore tracked in Git
+!google-services.json
+!app/google-services.json
+!*.keystore
+!app/*.keystore
