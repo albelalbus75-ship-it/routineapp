@@ -1,6 +1,7 @@
 package com.albahri.routineapp
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,7 @@ import com.albahri.routineapp.ui.MainScreen
 import com.albahri.routineapp.ui.theme.YawmiTheme
 import org.json.JSONObject
 
+@SuppressLint("InvalidFragmentVersionForActivityResult")
 class MainActivity : ComponentActivity() {
 
     private lateinit var store: RoutineLocalStore
