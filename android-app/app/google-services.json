@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "587943199508-sa9t5bc696gh7vo8rjmumhcq06evs1do.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.albahri.routineapp",
+            "certificate_hash": "d248872a79b081a6903ec59556f15e39b6bab09d"
+          }
+        },
+        {
           "client_id": "587943199508-jt3sgh8ee7k5k15p6fh5203qp9s2rlki.apps.googleusercontent.com",
           "client_type": 3
         }
