@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "587943199508-0uvmgls8nm4emv3egeg4ig6hsok9tdat.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.albahri.routineapp",
+            "certificate_hash": "d287240c623e5c9eeaed94b4f5461f663f1a9482"
+          }
+        },
+        {
           "client_id": "587943199508-jt3sgh8ee7k5k15p6fh5203qp9s2rlki.apps.googleusercontent.com",
           "client_type": 3
         }
