@@ -19,14 +19,14 @@ declare global {
   }
 }
 
-export const CURRENT_APP_VERSION_CODE = 1;
-export const CURRENT_APP_VERSION_NAME = '1.0';
+export const CURRENT_APP_VERSION_CODE = 4;
+export const CURRENT_APP_VERSION_NAME = '1.2';
 const SESSION_CHECKED_KEY = 'yawmi_app_update_checked_session_v2';
 
 export const DEFAULT_APP_VERSION_CONFIG: AppVersionConfig = {
   latestVersionCode: 4,
   latestVersionName: '1.3',
-  apkUrl: 'https://github.com/albahri/routineapp/releases/latest/download/app-debug.apk',
+  apkUrl: 'https://github.com/albahri/routineapp/releases/latest/download/app-release.apk',
   whatsNew: [
     'إضافة تذكير جديد',
     'إصلاح مشكلة تسجيل الدخول',

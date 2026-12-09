@@ -58,6 +58,7 @@ interface NavigationDrawerProps {
   onReopenSetup: () => void;
   onOpenContact?: () => void;
   onLockApp?: () => void;
+  onReturnToRoutinePro?: () => void;
   hideGenderSwitch?: boolean;
 }
 
@@ -80,6 +81,7 @@ export function NavigationDrawer({
   onReopenSetup,
   onOpenContact,
   onLockApp,
+  onReturnToRoutinePro,
   hideGenderSwitch = false,
 }: NavigationDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -106,43 +108,53 @@ export function NavigationDrawer({
 
   return (
     <>
-      {/* Top Bar with Menu Trigger Button */}
-      <header className="sticky top-0 z-30 border-b border-[#E6E8EC] bg-[#F7F8FA]/90 backdrop-blur-md dark:border-[#242A33] dark:bg-[#0F1215]/90">
-        <div className="mx-auto flex h-14 md:h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
+      {/* Top Bar with Menu Trigger Button & Harmonized Controls */}
+      <header className="sticky top-0 z-30 border-b border-[#E6E8EC] bg-[#F7F8FA]/95 backdrop-blur-md dark:border-[#242A33] dark:bg-[#0F1215]/95">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={onStepBack}
               disabled={!canGoBack}
               aria-label={t('nav_back')}
               title={t('nav_back')}
-              className={`flex min-h-[40px] min-w-[40px] items-center justify-center rounded-2xl backdrop-blur-xl border transition-all ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all ${
                 canGoBack
-                  ? 'bg-white/30 dark:bg-white/10 border-white/60 dark:border-white/20 text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.85)] hover:bg-white/50 active:scale-95'
+                  ? 'bg-white dark:bg-[#1A1F26] border-[#DCE0E6] dark:border-[#2E3642] text-[#181D24] dark:text-[#F1F4F8] hover:border-[#D4AF37]/60 cursor-pointer'
                   : 'bg-transparent border-transparent text-[#9BA4B2] dark:text-[#4B5563] opacity-35 cursor-default'
               }`}
             >
-              {isEn ? <ArrowLeft className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+              {isEn ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(true)}
               aria-label={t('nav_open_menu')}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-2xl bg-white/25 dark:bg-white/10 backdrop-blur-xl border border-white/55 dark:border-white/20 text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.85)] hover:bg-white/45 transition-all active:scale-95"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#1A1F26] border border-[#DCE0E6] dark:border-[#2E3642] text-[#181D24] dark:text-[#F1F4F8] hover:border-[#D4AF37]/60 transition-all cursor-pointer"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => handleNav('today')}
-              className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#181D24] dark:text-[#F1F4F8] whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              className="font-display text-base sm:text-lg font-bold tracking-tight text-[#181D24] dark:text-[#F1F4F8] whitespace-nowrap shrink-0 flex items-center gap-1.5 px-1 cursor-pointer"
             >
               <span>{genderTheme.appName}</span>
               <span>{genderTheme.emoji}</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onReturnToRoutinePro && (
+              <button
+                type="button"
+                onClick={onReturnToRoutinePro}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-3 text-xs font-extrabold text-[#0F0F10] hover:brightness-110 transition whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>{tr('Routine Pro ←', '→ Routine Pro')}</span>
+              </button>
+            )}
+
             <PWAInstallButton variant="header" accentColor={primary} />
 
             {/* Quick Gender Switch Pill */}
@@ -153,7 +165,7 @@ export function NavigationDrawer({
                   onSwitchGender(genderTheme.gender === 'female' ? 'male' : 'female')
                 }
                 title={tr('التبديل السريع بين Routine Her و Routine Pro', 'Switch between Routine Her & Routine Pro')}
-                className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border border-white/55 dark:border-white/20 bg-white/25 dark:bg-white/10 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.8)] hover:bg-white/45 transition-all"
+                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2E3642] bg-white dark:bg-[#1A1F26] px-3 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:border-[#D4AF37]/60 transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>
                   {genderTheme.gender === 'female'
@@ -168,12 +180,12 @@ export function NavigationDrawer({
               onClick={onOpenNewRoutine}
               aria-label={t('nav_new_routine')}
               title={t('nav_new_routine')}
-              className="flex h-[40px] w-[40px] items-center justify-center rounded-2xl text-white backdrop-blur-xl border border-white/60 transition-all duration-150 hover:opacity-95 active:scale-95 shrink-0 shadow-[0_8px_18px_rgba(15,23,42,0.2),inset_0_1.5px_1px_rgba(255,255,255,0.75)]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-white border border-white/25 transition-all duration-150 hover:opacity-95 active:scale-95 shrink-0 cursor-pointer"
               style={{
-                background: `linear-gradient(145deg, ${primary}D9, ${secondary}CC)`,
+                background: `linear-gradient(145deg, ${primary}, ${secondary})`,
               }}
             >
-              <Plus className="h-5 w-5 shrink-0" strokeWidth={2.4} />
+              <Plus className="h-4 w-4 shrink-0" strokeWidth={2.4} />
             </button>
           </div>
         </div>

@@ -3,9 +3,9 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "app.yawmi.routine",
+      "package_name": "com.albahri.routineapp",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_YOUR_RELEASE_KEYSTORE_SHA256_FINGERPRINT"
+        "E0:90:8B:81:1F:D0:CB:00:76:A1:F2:89:65:48:70:26:91:22:FC:E1:28:66:15:91:29:E6:CA:9A:0D:D7:8B:7B"
       ]
     }
   }

@@ -473,19 +473,26 @@ export const LampLogin: React.FC<LampLoginProps> = ({
 
   const isPrivacyEyesActive = isPasswordFocused || (authMode === 'pin' && pinDigits.length > 0);
 
+  // Natural warm incandescent lamp tone (no flashy neon colors)
+  const lampHex = '#F3D078';
+  const lampRgb = '243, 208, 120';
+  const fieldBorderClass = isLampOn
+    ? 'border-[#F3D078]/35 focus:border-[#F3D078]/85 bg-black/45'
+    : 'border-white/10 focus:border-white/30 bg-black/60';
+
   return (
     <div
       dir={dir}
-      className="relative min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col justify-between overflow-x-hidden p-3 sm:p-6 transition-colors duration-700 select-none font-sans"
+      className="relative h-screen max-h-screen w-full bg-[#0B0C0E] text-zinc-100 flex flex-col justify-between overflow-hidden px-3 py-2.5 sm:px-6 sm:py-3 transition-colors duration-700 select-none font-sans"
       style={{
         backgroundImage: isLampOn
-          ? `radial-gradient(ellipse at 50% 30%, rgba(${activeColor.rgb}, 0.22) 0%, rgba(2, 6, 23, 0.95) 75%)`
-          : 'radial-gradient(ellipse at 50% 40%, rgba(30, 41, 59, 0.3) 0%, #020617 80%)',
+          ? `radial-gradient(ellipse at 50% 22%, rgba(${lampRgb}, 0.22) 0%, rgba(${lampRgb}, 0.06) 45%, #0B0C0E 80%)`
+          : 'radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.03) 0%, #0B0C0E 80%)',
       }}
     >
-      {/* Top Header Navigation */}
-      <header className="relative z-30 w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-        <div className="flex items-center gap-2">
+      {/* شريط علوي موحد ومتناسق الأزرار بمحاذاة بطاقة الدخول */}
+      <header className="relative z-40 w-full max-w-md mx-auto flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
           {!isSetupMode && (
             <button
               type="button"
@@ -494,10 +501,14 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 setIsSetupMode(true);
                 setErrorMessage(null);
               }}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer flex items-center gap-1.5"
+              className={`h-9 px-3 rounded-xl backdrop-blur-md text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isLampOn
+                  ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                  : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-200 hover:text-white border-white/15'
+              }`}
             >
-              <Plus className="w-3.5 h-3.5 text-amber-400" />
-              <span>{tr('إعداد حساب جديد', 'New Account Setup')}</span>
+              <Plus className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
+              <span>{tr('حساب جديد', 'New Account')}</span>
             </button>
           )}
 
@@ -508,9 +519,13 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 setIsSetupMode(false);
                 setErrorMessage(null);
               }}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer"
+              className={`h-9 px-3 rounded-xl backdrop-blur-md text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isLampOn
+                  ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                  : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-200 hover:text-white border-white/15'
+              }`}
             >
-              {tr('العودة لتسجيل الدخول', 'Back to Login')}
+              <span>{tr('تسجيل الدخول', 'Sign In')}</span>
             </button>
           )}
 
@@ -518,23 +533,48 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             <button
               type="button"
               onClick={onOpenContact}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white text-xs font-bold flex items-center gap-1.5 border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] shadow-sm cursor-pointer"
+              title={tr('الدعم الفني | المطور', 'Support | Developer')}
+              className={`h-9 px-2.5 sm:px-3 rounded-xl backdrop-blur-md text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isLampOn
+                  ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                  : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-200 hover:text-white border-white/15'
+              }`}
             >
-              <Headphones className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">{tr('الدعم الفني | المطور', 'Support | Developer')}</span>
+              <Headphones className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
+              <span>{tr('الدعم', 'Support')}</span>
+            </button>
+          )}
+
+          {onCloseOrSkip && (
+            <button
+              type="button"
+              onClick={onCloseOrSkip}
+              title={tr('العودة للنظام', 'Open App')}
+              className={`h-9 px-2.5 sm:px-3 rounded-xl backdrop-blur-md text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isLampOn
+                  ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                  : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-200 hover:text-white border-white/15'
+              }`}
+            >
+              <span>{tr('النظام', 'App')}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
             </button>
           )}
         </div>
 
-        {/* Instant Language, Glow Color Switcher & Sound */}
-        <div className="flex items-center gap-2 bg-slate-900 border border-slate-700 border-b-[3px] border-b-slate-950 px-3 py-1.5 rounded-2xl shadow-sm">
+        {/* أزرار اللغة والصوت بنفس الارتفاع والتصميم تماماً */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setLang(isEn ? 'ar' : 'en')}
-            title={tr('تبديل اللغة إلى الإنجليزية', 'Switch to Arabic')}
-            className="px-2 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 flex items-center gap-1 border border-slate-700 cursor-pointer"
+            title={tr('تبديل اللغة', 'Switch Language')}
+            className={`h-9 px-2.5 rounded-xl backdrop-blur-md text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+              isLampOn
+                ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-200 hover:text-white border-white/15'
+            }`}
           >
-            <Globe className="w-3 h-3" style={{ color: activeColor.hex }} />
+            <Globe className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
             <span>{isEn ? 'العربية' : 'EN'}</span>
           </button>
           <button
@@ -544,62 +584,60 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               setSoundEnabled(nextVal);
               localStorage.setItem(STORAGE_SOUND_KEY, String(nextVal));
             }}
-            title={soundEnabled ? tr('كتم الصوت', 'Mute sound') : tr('تفعيل المؤثرات الصوتية', 'Enable sound effects')}
-            className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center border border-slate-700 cursor-pointer"
-            style={{ color: soundEnabled ? activeColor.hex : '#64748b' }}
+            title={soundEnabled ? tr('كتم الصوت', 'Mute sound') : tr('تفعيل الصوت', 'Enable sound')}
+            className={`w-9 h-9 rounded-xl backdrop-blur-md border transition-all cursor-pointer inline-flex items-center justify-center shrink-0 ${
+              isLampOn
+                ? 'bg-zinc-900/75 hover:bg-zinc-800/90 text-zinc-100 border-[#F3D078]/35 hover:border-[#F3D078]/70'
+                : 'bg-zinc-900/75 hover:bg-zinc-800 text-zinc-300 hover:text-white border-white/15'
+            }`}
           >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {soundEnabled ? (
+              <Volume2 className="w-4 h-4 text-[#F3D078]" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-zinc-500" />
+            )}
           </button>
-          <div className="flex items-center gap-1.5">
-            {LAMP_COLORS.map((col) => (
-              <button
-                key={col.id}
-                type="button"
-                onClick={() => {
-                  setActiveColor(col);
-                  if (!isLampOn) {
-                    setIsLampOn(true);
-                    playSynthesizedSound('lampOn');
-                  }
-                }}
-                className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
-                  col.id === activeColor.id
-                    ? 'scale-125 ring-2 ring-white shadow-md'
-                    : 'opacity-70 hover:opacity-100'
-                }`}
-                style={{ backgroundColor: col.hex }}
-              />
-            ))}
-          </div>
         </div>
       </header>
 
-      {/* Main Workspace: Interactive Desk Lamp + Screen Fitted Auth Card */}
-      <main className="relative z-20 flex-1 w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-10 my-auto py-4">
-        {/* Desk Lamp Vector & Physics Pull-Cord */}
-        <div className="relative flex flex-col items-center justify-center shrink-0 w-full max-w-[200px] sm:max-w-[240px] lg:max-w-[280px]">
-          <div className="relative w-44 h-48 sm:w-56 sm:h-60 flex items-center justify-center">
-            {/* Cone of Light */}
+      {/* المساحة الرئيسية: المصباح بطبيعته خلف شاشة التسجيل الزجاجية الشفافة */}
+      <main className="relative flex-1 w-full max-w-4xl mx-auto flex items-center justify-center overflow-hidden">
+        {/* طبقة المصباح الخلفية مع إضاءة طبيعية دافئة */}
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-start pt-0">
+          <div className="relative w-64 h-64 sm:w-76 sm:h-72 flex items-center justify-center">
+            {/* فيض إضاءة المصباح الطبيعي خلف البطاقة */}
             <AnimatePresence>
               {isLampOn && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: isFlickering ? [0, 1, 0.4, 1] : 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="pointer-events-none absolute top-[36%] left-1/2 -translate-x-1/2 w-[280px] h-[200px] z-0"
-                  style={{
-                    background: `conic-gradient(from 180deg at 50% 0%, transparent 135deg, rgba(${activeColor.rgb}, 0.28) 165deg, rgba(${activeColor.rgb}, 0.45) 180deg, rgba(${activeColor.rgb}, 0.28) 195deg, transparent 225deg)`,
-                    filter: 'blur(16px)',
-                  }}
-                />
+                <>
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: isFlickering ? [0, 1, 0.4, 1] : 1 }}
+                    exit={{ opacity: 0 }}
+                    className="pointer-events-none absolute top-[28%] left-1/2 -translate-x-1/2 w-[520px] sm:w-[640px] h-[500px] z-0"
+                    style={{
+                      background: `conic-gradient(from 180deg at 50% 0%, transparent 120deg, rgba(${lampRgb}, 0.18) 152deg, rgba(${lampRgb}, 0.44) 180deg, rgba(${lampRgb}, 0.18) 208deg, transparent 240deg)`,
+                      filter: 'blur(24px)',
+                    }}
+                  />
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: isFlickering ? 0.25 : 0.7 }}
+                    exit={{ opacity: 0 }}
+                    className="pointer-events-none absolute top-[44%] left-1/2 -translate-x-1/2 w-[380px] sm:w-[460px] h-[340px] rounded-full z-0"
+                    style={{
+                      background: `radial-gradient(circle, rgba(${lampRgb}, 0.28) 0%, rgba(${lampRgb}, 0.08) 55%, transparent 75%)`,
+                      filter: 'blur(30px)',
+                    }}
+                  />
+                </>
               )}
             </AnimatePresence>
 
-            {/* Draggable Pull-Cord */}
-            <div className="absolute top-[37%] left-[27%] z-30 flex flex-col items-center">
+            {/* خيط سحب اللمبة التفاعلي */}
+            <div className="pointer-events-auto absolute top-[34%] left-[15%] sm:left-[19%] z-40 flex flex-col items-center">
               <motion.div
                 style={{ height: cordLength }}
-                className="w-[1.5px] bg-slate-300 origin-top shadow-xs"
+                className="w-[1.5px] bg-zinc-300 origin-top"
               />
               <motion.button
                 type="button"
@@ -609,62 +647,64 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 style={{ y: cordY }}
                 onDragEnd={handleCordDragEnd}
                 onClick={toggleLamp}
-                whileHover={{ scale: 1.15 }}
+                whileHover={{ scale: 1.12 }}
+                title={tr('اسحب الخيط أو اضغط لتشغيل/إطفاء اللمبة', 'Pull cord or click to toggle lamp')}
                 className="-mt-0.5 flex flex-col items-center cursor-grab active:cursor-grabbing focus:outline-none"
               >
-                <div className="w-2 h-2 rounded-full bg-slate-300 border border-slate-500" />
+                <div className="w-2 h-2 rounded-full bg-zinc-300 border border-zinc-500" />
                 <div
-                  className="w-3.5 h-6 rounded-full border shadow-sm transition-colors duration-300"
+                  className="w-3.5 h-6 rounded-full border transition-colors duration-300"
                   style={{
                     background: isLampOn
-                      ? `linear-gradient(180deg, #ffffff 0%, ${activeColor.hex} 100%)`
-                      : '#475569',
-                    borderColor: isLampOn ? '#ffffff' : '#64748b',
+                      ? `linear-gradient(180deg, #ffffff 0%, ${lampHex} 100%)`
+                      : '#3f3f46',
+                    borderColor: isLampOn ? '#ffffff' : '#52525b',
                   }}
                 />
               </motion.button>
             </div>
 
-            {/* SVG Lamp Illustration with Expressive Eyes */}
+            {/* رسم المصباح الطبيعي */}
             <svg
               viewBox="0 0 280 320"
-              className="relative z-20 w-full h-full drop-shadow-2xl"
+              onClick={toggleLamp}
+              className="pointer-events-auto cursor-pointer relative z-10 w-full h-full drop-shadow-[0_10px_25px_rgba(0,0,0,0.85)] opacity-90"
               fill="none"
             >
               <ellipse
                 cx="145"
                 cy="296"
-                rx="86"
-                ry="12"
-                fill={isLampOn ? activeColor.hex : '#020617'}
-                fillOpacity={isLampOn ? '0.25' : '0.7'}
+                rx="84"
+                ry="11"
+                fill={isLampOn ? lampHex : '#09090b'}
+                fillOpacity={isLampOn ? '0.18' : '0.6'}
               />
               <path
                 d="M175 280 C 198 225, 196 125, 152 62"
-                stroke="#334155"
-                strokeWidth="12"
+                stroke="#3f3f46"
+                strokeWidth="11"
                 strokeLinecap="round"
               />
               <circle
                 cx="152"
                 cy="62"
-                r="10"
-                fill="#475569"
-                stroke="#64748b"
+                r="9"
+                fill="#52525b"
+                stroke="#71717a"
                 strokeWidth="2"
               />
               <ellipse
                 cx="128"
                 cy="122"
-                rx="32"
+                rx="33"
                 ry="15"
-                fill={isLampOn ? activeColor.hex : '#334155'}
+                fill={isLampOn ? '#FFF3C4' : '#3f3f46'}
                 fillOpacity={isLampOn ? '0.95' : '0.4'}
               />
               <path
                 d="M94 56 H162 L188 120 C188 124 184 127 179 127 H77 C72 127 68 124 68 120 L94 56 Z"
-                fill="#0f172a"
-                stroke={isLampOn ? activeColor.hex : '#475569'}
+                fill="#18181b"
+                stroke={isLampOn ? lampHex : '#52525b'}
                 strokeWidth="2.5"
               />
               <line
@@ -672,57 +712,54 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 y1="125"
                 x2="185"
                 y2="125"
-                stroke={isLampOn ? activeColor.hex : '#334155'}
+                stroke={isLampOn ? lampHex : '#3f3f46'}
                 strokeWidth="4"
                 strokeLinecap="round"
               />
 
-              {/* Expressive Face */}
+              {/* تعابير وجه المصباح */}
               {!isLampOn ? (
                 <g>
                   <path
                     d="M96 88 Q106 98 116 88"
-                    stroke="#94a3b8"
-                    strokeWidth="3"
+                    stroke="#a1a1aa"
+                    strokeWidth="2.8"
                     strokeLinecap="round"
                     fill="none"
                   />
                   <path
                     d="M140 88 Q150 98 160 88"
-                    stroke="#94a3b8"
-                    strokeWidth="3"
+                    stroke="#a1a1aa"
+                    strokeWidth="2.8"
                     strokeLinecap="round"
                     fill="none"
                   />
-                  <text x="175" y="52" fill="#64748b" fontSize="13" fontWeight="bold">
-                    Zzz
-                  </text>
                 </g>
               ) : isPrivacyEyesActive ? (
                 <g>
                   <path
                     d="M96 92 Q106 82 116 92"
                     stroke="#ffffff"
-                    strokeWidth="3.2"
+                    strokeWidth="3"
                     strokeLinecap="round"
                     fill="none"
                   />
                   <path
                     d="M140 92 Q150 82 160 92"
                     stroke="#ffffff"
-                    strokeWidth="3.2"
+                    strokeWidth="3"
                     strokeLinecap="round"
                     fill="none"
                   />
                 </g>
               ) : (
                 <g>
-                  <circle cx="106" cy="90" r="7" fill="#ffffff" />
-                  <circle cx="108" cy="90" r="3.5" fill="#0f172a" />
-                  <circle cx="150" cy="90" r="7" fill="#ffffff" />
-                  <circle cx="152" cy="90" r="3.5" fill="#0f172a" />
+                  <circle cx="106" cy="90" r="6.5" fill="#ffffff" />
+                  <circle cx="108" cy="90" r="3.2" fill="#18181b" />
+                  <circle cx="150" cy="90" r="6.5" fill="#ffffff" />
+                  <circle cx="152" cy="90" r="3.2" fill="#18181b" />
                   <path
-                    d="M123 105 Q128 111 133 105"
+                    d="M123 105 Q128 110 133 105"
                     stroke="#ffffff"
                     strokeWidth="2"
                     strokeLinecap="round"
@@ -732,64 +769,24 @@ export const LampLogin: React.FC<LampLoginProps> = ({
               )}
             </svg>
           </div>
-
-          <button
-            type="button"
-            onClick={toggleLamp}
-            className="mt-1 px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 border-b-[2px] border-b-slate-950 active:border-b active:translate-y-[1px] text-[10px] font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
-            style={{ color: isLampOn ? activeColor.hex : '#94a3b8' }}
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>
-              {isLampOn
-                ? isPrivacyEyesActive
-                  ? tr('المصباح يحمي خصوصيتك 🔒', 'Lamp protects your privacy 🔒')
-                  : tr('المصباح مضيء — اسحب لإطفائه', 'Lamp is ON — pull cord to switch off')
-                : tr('اسحب الخيط أو اضغط لإشعال المصباح', 'Pull cord or tap to turn lamp ON')}
-            </span>
-          </button>
         </div>
 
-        {/* Auth / PIN / Setup Form Card */}
-        <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-md rounded-3xl border border-slate-800 p-5 shadow-2xl">
-          {/* زر تبديل اللغة في شاشة الدخول */}
-          <div className="mb-3.5 flex items-center justify-between rounded-2xl bg-slate-950/70 border border-slate-800 px-3 py-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-              <Globe className="w-3.5 h-3.5" style={{ color: activeColor.hex }} />
-              <span>{tr('لغة الواجهة', 'Language')}</span>
-            </div>
-            <div className="inline-flex rounded-xl bg-slate-900 p-0.5 border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setLang('ar')}
-                className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                  !isEn ? 'text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
-                }`}
-                style={!isEn ? { backgroundColor: activeColor.hex } : undefined}
-              >
-                العربية
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                  isEn ? 'text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
-                }`}
-                style={isEn ? { backgroundColor: activeColor.hex } : undefined}
-              >
-                English
-              </button>
-            </div>
-          </div>
-
+        {/* شاشة التسجيل/الدخول الزجاجية الشفافة — تتضح حدودها وحقولها بإضاءة اللمبة الطبيعية */}
+        <div
+          className={`relative z-30 w-full max-w-md rounded-3xl px-4 py-4 sm:px-5 sm:py-4 transition-all duration-500 ${
+            isLampOn
+              ? 'bg-zinc-950/45 backdrop-blur-xl text-zinc-100 border border-[#F3D078]/40 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_40px_rgba(243,208,120,0.14)]'
+              : 'bg-zinc-950/75 backdrop-blur-md text-zinc-400 border border-white/10 shadow-2xl'
+          }`}
+        >
           {/* زر المتابعة باستخدام Google في أعلى شاشة الدخول عند وضع تسجيل الدخول */}
           {!isSetupMode && (
-            <div className="mb-4 space-y-3">
+            <div className="mb-3 space-y-2">
               <button
                 type="button"
                 disabled={isGoogleLoading}
                 onClick={handleGoogleLogin}
-                className="w-full h-11 rounded-2xl bg-white hover:bg-slate-100 text-black font-black text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                className="w-full h-9 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -816,33 +813,19 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 </span>
               </button>
               <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-800" />
-                <span className="text-[11px] font-bold text-slate-400">
-                  {tr('أو إنشاء حساب جديد', 'Or create a new account')}
+                <div className="h-px flex-1 bg-white/10" />
+                <span className="text-[11px] font-bold text-zinc-400">
+                  {tr('أو الدخول بحساب مسجل', 'Or sign in with saved account')}
                 </span>
-                <div className="h-px flex-1 bg-slate-800" />
+                <div className="h-px flex-1 bg-white/10" />
               </div>
             </div>
           )}
 
-          {/* Registered Users Carousel Selector */}
+          {/* الحسابات المسجلة (بدون زر حساب جديد مكرر، وبحدود طبيعية) */}
           {!isSetupMode && users.length > 0 && (
-            <div className="mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
-                <span>{tr('المستخدمون المسجلون:', 'Saved Accounts:')}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSetupMode(true);
-                    setErrorMessage(null);
-                  }}
-                  className="text-amber-400 hover:text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{tr('حساب جديد', 'New Account')}</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <div className="mb-3 pb-2.5 border-b border-white/10">
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
                 {users.map((u) => {
                   const isSelected = u.username.toLowerCase() === usernameInput.toLowerCase();
                   const isFemale = u.gender === 'female';
@@ -855,24 +838,22 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                         setPinDigits('');
                         setErrorMessage(null);
                       }}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-2xl border transition-all shrink-0 cursor-pointer ${
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all shrink-0 cursor-pointer ${
                         isEn ? 'text-left' : 'text-right'
                       } ${
                         isSelected
-                          ? isFemale
-                            ? 'bg-purple-950/70 border-purple-400 text-white shadow-md ring-1 ring-purple-400/50'
-                            : 'bg-blue-950/70 border-blue-400 text-white shadow-md ring-1 ring-blue-400/50'
-                          : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                          ? isLampOn
+                            ? 'bg-white/10 border-[#F3D078]/75 text-white'
+                            : 'bg-white/10 border-white/40 text-white'
+                          : 'bg-black/35 border-white/10 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
-                      <div className="w-7 h-7 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-sm shrink-0">
+                      <div className="w-6 h-6 rounded-lg bg-black/50 border border-white/10 flex items-center justify-center text-xs shrink-0">
                         {isFemale ? '🌸' : '⚡'}
                       </div>
                       <div>
-                        <div className="text-xs font-black leading-tight text-white">{u.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {isFemale ? tr('أنثى', 'Female') : tr('ذكر', 'Male')} • @{u.username}
-                        </div>
+                        <div className="text-[11px] font-bold leading-tight text-white">{u.name}</div>
+                        <div className="text-[9px] text-zinc-400 font-mono">@{u.username}</div>
                       </div>
                     </button>
                   );
@@ -881,31 +862,33 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             </div>
           )}
 
-          {/* Dual Auth Tabs */}
+          {/* تبويبات طريقة الدخول (PIN / كلمة المرور) */}
           {!isSetupMode && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950/70 border border-slate-800 mb-4">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/45 border border-white/10 mb-3">
               <button
                 type="button"
                 onClick={() => setAuthMode('pin')}
-                className={`py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   authMode === 'pin'
-                    ? 'bg-slate-800 text-white shadow-md border border-slate-700 border-b-[2px] border-b-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? isLampOn
+                      ? 'bg-zinc-800/90 text-[#F3D078] border border-[#F3D078]/40'
+                      : 'bg-zinc-800 text-white border border-white/20'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
-                style={{ color: authMode === 'pin' ? activeColor.hex : undefined }}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>{tr('لوحة PIN السريعة', 'Quick PIN Pad')}</span>
+                <span>{tr('رمز PIN', 'PIN Pad')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setAuthMode('password')}
-                className={`py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   authMode === 'password'
-                    ? 'bg-slate-800 text-white shadow-md border border-slate-700 border-b-[2px] border-b-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? isLampOn
+                      ? 'bg-zinc-800/90 text-[#F3D078] border border-[#F3D078]/40'
+                      : 'bg-zinc-800 text-white border border-white/20'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
-                style={{ color: authMode === 'password' ? activeColor.hex : undefined }}
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>{tr('كلمة المرور', 'Password')}</span>
@@ -913,48 +896,54 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             </div>
           )}
 
-          {/* Feedback Alerts */}
+          {/* رسائل التنبيه */}
           {errorMessage && (
-            <div className="mb-3 px-3 py-2 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs font-bold flex items-center gap-2">
+            <div className="mb-2.5 px-3 py-1.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-bold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
               <span>{errorMessage}</span>
             </div>
           )}
           {successMessage && (
-            <div className="mb-3 px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs font-bold flex items-center gap-2">
+            <div className="mb-2.5 px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
               <span>{successMessage}</span>
             </div>
           )}
 
-          {/* PIN Mode */}
+          {/* وضع الدخول برمز PIN */}
           {!isSetupMode && authMode === 'pin' && (
             <div className="flex flex-col items-center">
-              <div className="flex items-center justify-center gap-3 my-3">
+              <div className="flex items-center justify-center gap-2.5 my-2">
                 {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const isFilled = pinDigits.length > idx;
                   return (
                     <div
                       key={idx}
-                      className="w-4 h-4 rounded-full border-2 transition-all duration-300 flex items-center justify-center"
+                      className="w-3.5 h-3.5 rounded-full border transition-all duration-300"
                       style={{
-                        borderColor: isFilled ? activeColor.hex : '#475569',
-                        backgroundColor: isFilled ? activeColor.hex : 'transparent',
-                        boxShadow: isFilled ? `0 0 10px ${activeColor.hex}` : 'none',
+                        borderColor: isFilled
+                          ? lampHex
+                          : isLampOn
+                            ? 'rgba(243, 208, 120, 0.45)'
+                            : 'rgba(255,255,255,0.25)',
+                        backgroundColor: isFilled ? lampHex : 'transparent',
                       }}
                     />
                   );
                 })}
               </div>
 
-              {/* 3D Tactile Numpad */}
-              <div className="grid grid-cols-3 gap-2 w-full max-w-[280px] mt-2">
+              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[260px] mt-1">
                 {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
                   <button
                     key={digit}
                     type="button"
                     onClick={() => handlePinDigitPress(digit)}
-                    className="h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] text-white font-black text-lg shadow-sm cursor-pointer"
+                    className={`h-10 rounded-xl border text-white font-bold text-base transition cursor-pointer ${
+                      isLampOn
+                        ? 'bg-black/45 hover:bg-white/10 border-[#F3D078]/30'
+                        : 'bg-black/60 hover:bg-white/5 border-white/10'
+                    }`}
                   >
                     {digit}
                   </button>
@@ -962,23 +951,27 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 <button
                   type="button"
                   onClick={handlePinClear}
-                  className="h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] text-slate-400 text-xs font-bold cursor-pointer"
+                  className="h-10 rounded-xl bg-black/45 hover:bg-white/10 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer"
                 >
                   {tr('مسح', 'Clear')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePinDigitPress('0')}
-                  className="h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] text-white font-black text-lg shadow-sm cursor-pointer"
+                  className={`h-10 rounded-xl border text-white font-bold text-base transition cursor-pointer ${
+                    isLampOn
+                      ? 'bg-black/45 hover:bg-white/10 border-[#F3D078]/30'
+                      : 'bg-black/60 hover:bg-white/5 border-white/10'
+                  }`}
                 >
                   0
                 </button>
                 <button
                   type="button"
                   onClick={handlePinDelete}
-                  className="h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 border-b-[3px] border-b-slate-950 active:border-b active:translate-y-[1px] text-rose-400 flex items-center justify-center cursor-pointer"
+                  className="h-10 rounded-xl bg-black/45 hover:bg-white/10 border border-white/15 text-zinc-300 flex items-center justify-center cursor-pointer"
                 >
-                  <Delete className="w-5 h-5" />
+                  <Delete className="w-4 h-4" />
                 </button>
               </div>
 
@@ -986,8 +979,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                 type="button"
                 onClick={handlePinSubmit}
                 disabled={pinDigits.length < 4}
-                className="w-full max-w-[280px] h-11 mt-4 rounded-xl text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all border border-b-[3px] border-b-black/40 active:border-b active:translate-y-[1px] shadow-md cursor-pointer disabled:opacity-40"
-                style={{ backgroundColor: activeColor.hex }}
+                className="w-full max-w-[260px] h-10 mt-3 rounded-xl bg-[#F3D078] hover:brightness-105 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{tr('دخول برمز PIN', 'Unlock with PIN')}</span>
@@ -995,11 +987,11 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             </div>
           )}
 
-          {/* Password Mode */}
+          {/* وضع الدخول بكلمة المرور */}
           {!isSetupMode && authMode === 'password' && (
             <form onSubmit={handlePasswordLogin} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
+                <label className="block text-xs font-bold text-zinc-300 mb-1">
                   {tr('اسم المستخدم', 'Username')}
                 </label>
                 <div className="relative">
@@ -1009,21 +1001,21 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
                     placeholder="admin"
-                    className={`w-full h-10 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none`}
+                    className={`w-full h-9.5 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl border text-white text-xs font-bold focus:outline-none transition-colors ${fieldBorderClass}`}
                   />
-                  <User className={`w-4 h-4 text-slate-500 absolute top-3 ${isEn ? 'right-2.5' : 'left-2.5'}`} />
+                  <User className={`w-4 h-4 text-zinc-400 absolute top-2.5 ${isEn ? 'right-2.5' : 'left-2.5'}`} />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-300">
+                  <label className="text-xs font-bold text-zinc-300">
                     {tr('كلمة المرور', 'Password')}
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsForgotModalOpen(true)}
-                    className="text-[11px] text-teal-400 hover:underline cursor-pointer"
+                    className="text-[11px] text-[#F3D078] hover:underline cursor-pointer"
                   >
                     {tr('نسيت كلمة المرور؟', 'Forgot password?')}
                   </button>
@@ -1037,12 +1029,12 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     onBlur={() => setIsPasswordFocused(false)}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     placeholder="••••••••"
-                    className={`w-full h-10 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none`}
+                    className={`w-full h-9.5 px-3 ${isEn ? 'pr-8' : 'pl-8'} rounded-xl border text-white text-xs font-bold focus:outline-none transition-colors ${fieldBorderClass}`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className={`absolute top-2.5 ${isEn ? 'right-2' : 'left-2'} text-slate-400 hover:text-white cursor-pointer`}
+                    className={`absolute top-2.5 ${isEn ? 'right-2' : 'left-2'} text-zinc-400 hover:text-white cursor-pointer`}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1051,8 +1043,7 @@ export const LampLogin: React.FC<LampLoginProps> = ({
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all border border-b-[3px] border-b-black/40 active:border-b active:translate-y-[1px] shadow-md cursor-pointer"
-                style={{ backgroundColor: activeColor.hex }}
+                className="w-full h-10 rounded-xl bg-[#F3D078] hover:brightness-105 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{tr('تسجيل الدخول', 'Sign In')}</span>
@@ -1060,89 +1051,61 @@ export const LampLogin: React.FC<LampLoginProps> = ({
             </form>
           )}
 
-          {/* First-Run Setup / Register User Mode */}
+          {/* وضع إنشاء حساب جديد — كافة الحقول ظاهرة دفعة واحدة بحدود طبيعية بدون ألوان زاهية أو تكرار */}
           {isSetupMode && (
-            <form onSubmit={handleCreateAccount} className="space-y-3.5">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                <h3 className="text-sm font-black text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" style={{ color: activeColor.hex }} />
-                  <span>{tr('تهيئة حساب جديد واختيار المظهر', 'Create Account & Choose Theme')}</span>
-                </h3>
-                {users.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSetupMode(false);
-                      setErrorMessage(null);
-                    }}
-                    className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    {tr('إلغاء والعودة', 'Cancel')}
-                  </button>
-                )}
-              </div>
-
-              {/* Gender Selection Cards */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
-                  {tr('نوع الحساب والسمة', 'Account Mode & Theme')} <span className="text-rose-400">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSetupGender('female')}
-                    className={`p-3 rounded-2xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer relative ${
-                      setupGender === 'female'
-                        ? 'bg-purple-950/60 border-purple-400 shadow-md ring-2 ring-purple-400/40 text-white'
-                        : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-2xl">🌸</span>
-                      {setupGender === 'female' && (
-                        <CheckCircle2 className="w-4 h-4 text-purple-400" />
-                      )}
-                    </div>
-                    <div className="font-black text-xs mt-1 text-white">
+            <form onSubmit={handleCreateAccount} className="space-y-2.5">
+              {/* اختيار نوع الحساب بحدود طبيعية هادئة */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSetupGender('female')}
+                  className={`p-2.5 rounded-xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer ${
+                    setupGender === 'female'
+                      ? isLampOn
+                        ? 'bg-white/10 border-[#F3D078] text-white'
+                        : 'bg-white/10 border-white/50 text-white'
+                      : 'bg-black/40 border-white/15 text-zinc-400 hover:border-white/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-xs text-white">
                       {tr('أنثى — Routine Her', 'Female — Routine Her')}
-                    </div>
-                    <p className="text-[10px] text-purple-300/80 mt-0.5 leading-snug">
-                      {tr('تنظيم يوم المرأة، العناية، وتتبع الدورة', 'Daily wellness, skincare & cycle tracking')}
-                    </p>
-                  </button>
+                    </span>
+                    {setupGender === 'female' && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
+                    )}
+                  </div>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setSetupGender('male')}
-                    className={`p-3 rounded-2xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer relative ${
-                      setupGender === 'male'
-                        ? 'bg-blue-950/60 border-blue-400 shadow-md ring-2 ring-blue-400/40 text-white'
-                        : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-2xl">⚡</span>
-                      {setupGender === 'male' && (
-                        <CheckCircle2 className="w-4 h-4 text-blue-400" />
-                      )}
-                    </div>
-                    <div className="font-black text-xs mt-1 text-white">
+                <button
+                  type="button"
+                  onClick={() => setSetupGender('male')}
+                  className={`p-2.5 rounded-xl border ${isEn ? 'text-left' : 'text-right'} transition-all cursor-pointer ${
+                    setupGender === 'male'
+                      ? isLampOn
+                        ? 'bg-white/10 border-[#F3D078] text-white'
+                        : 'bg-white/10 border-white/50 text-white'
+                      : 'bg-black/40 border-white/15 text-zinc-400 hover:border-white/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-xs text-white">
                       {tr('ذكر — Routine Pro', 'Male — Routine Pro')}
-                    </div>
-                    <p className="text-[10px] text-blue-300/80 mt-0.5 leading-snug">
-                      {tr('اللياقة البدنية، الإنتاجية، والعبادات', 'Fitness, productivity & worship habits')}
-                    </p>
-                  </button>
-                </div>
+                    </span>
+                    {setupGender === 'male' && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#F3D078] shrink-0" />
+                    )}
+                  </div>
+                </button>
               </div>
 
               {/* زر المتابعة باستخدام Google وخط فاصل فوق حقل الاسم الكامل */}
-              <div className="space-y-3 pt-1">
+              <div className="space-y-1.5">
                 <button
                   type="button"
                   disabled={isGoogleLoading}
                   onClick={handleGoogleLogin}
-                  className="w-full h-11 rounded-2xl bg-white hover:bg-slate-100 text-black font-black text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full h-9 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -1169,19 +1132,19 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                   </span>
                 </button>
                 <div className="flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-800" />
-                  <span className="text-[11px] font-bold text-slate-400">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span className="text-[10px] font-bold text-zinc-400">
                     {tr('أو إنشاء حساب جديد', 'Or create a new account')}
                   </span>
-                  <div className="h-px flex-1 bg-slate-800" />
+                  <div className="h-px flex-1 bg-white/10" />
                 </div>
               </div>
 
-              {/* Full Name & Username */}
+              {/* الاسم الكامل واسم المستخدم */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    {tr('الاسم الكامل', 'Full Name')} <span className="text-rose-400">*</span>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-0.5">
+                    {tr('الاسم الكامل', 'Full Name')} *
                   </label>
                   <input
                     type="text"
@@ -1189,12 +1152,12 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     value={setupFullName}
                     onChange={(e) => setSetupFullName(e.target.value)}
                     placeholder={tr('أدخل الاسم الكامل', 'Enter full name')}
-                    className="w-full h-9 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400"
+                    className={`w-full h-9 px-2.5 rounded-xl border text-white text-xs font-bold focus:outline-none transition-colors ${fieldBorderClass}`}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    {tr('اسم المستخدم', 'Username')} <span className="text-rose-400">*</span>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-0.5">
+                    {tr('اسم المستخدم', 'Username')} *
                   </label>
                   <input
                     type="text"
@@ -1202,29 +1165,28 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     value={setupUsername}
                     onChange={(e) => setSetupUsername(e.target.value)}
                     placeholder="username"
-                    className="w-full h-9 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400 font-mono"
+                    className={`w-full h-9 px-2.5 rounded-xl border text-white text-xs font-bold focus:outline-none font-mono transition-colors ${fieldBorderClass}`}
                   />
                 </div>
               </div>
 
-              {/* Phone (Optional) */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                  {tr('رقم الهاتف (اختياري)', 'Phone Number (Optional)')}
-                </label>
-                <input
-                  type="tel"
-                  value={setupPhone}
-                  onChange={(e) => setSetupPhone(e.target.value)}
-                  placeholder="775..."
-                  className="w-full h-9 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400 font-mono"
-                />
-              </div>
-
-              {/* Password & PIN */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* الهاتف وكلمة المرور ورمز PIN */}
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                  <label className="block text-[10px] font-bold text-zinc-300 mb-0.5 truncate">
+                    {tr('الهاتف (اختياري)', 'Phone')}
+                  </label>
+                  <input
+                    type="tel"
+                    value={setupPhone}
+                    onChange={(e) => setSetupPhone(e.target.value)}
+                    placeholder="775..."
+                    className={`w-full h-9 px-2 rounded-xl border text-white text-xs font-bold focus:outline-none font-mono transition-colors ${fieldBorderClass}`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-300 mb-0.5 truncate">
                     {tr('كلمة المرور', 'Password')}
                   </label>
                   <div className="relative">
@@ -1234,13 +1196,13 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                       onFocus={() => setIsPasswordFocused(true)}
                       onBlur={() => setIsPasswordFocused(false)}
                       onChange={(e) => setSetupPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className={`w-full h-9 px-2.5 ${isEn ? 'pr-7' : 'pl-7'} rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400`}
+                      placeholder="••••••"
+                      className={`w-full h-9 px-2 ${isEn ? 'pr-6' : 'pl-6'} rounded-xl border text-white text-xs font-bold focus:outline-none transition-colors ${fieldBorderClass}`}
                     />
                     <button
                       type="button"
                       onClick={() => setSetupShowPassword(!setupShowPassword)}
-                      className={`absolute top-2.5 ${isEn ? 'right-2' : 'left-2'} text-slate-400 hover:text-white cursor-pointer`}
+                      className={`absolute top-2.5 ${isEn ? 'right-1.5' : 'left-1.5'} text-zinc-400 hover:text-white cursor-pointer`}
                     >
                       {setupShowPassword ? (
                         <EyeOff className="w-3.5 h-3.5" />
@@ -1250,9 +1212,10 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     </button>
                   </div>
                 </div>
+
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    {tr('رمز PIN (4-6 أرقام)', 'PIN Code (4-6 digits)')}
+                  <label className="block text-[10px] font-bold text-zinc-300 mb-0.5 truncate">
+                    {tr('رمز PIN (4-6)', 'PIN (4-6)')}
                   </label>
                   <input
                     type="password"
@@ -1260,18 +1223,17 @@ export const LampLogin: React.FC<LampLoginProps> = ({
                     value={setupPin}
                     onChange={(e) => setSetupPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="1234"
-                    className="w-full h-9 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-amber-400 font-mono tracking-widest text-center"
+                    className={`w-full h-9 px-2 rounded-xl border text-white text-xs font-bold focus:outline-none font-mono tracking-widest text-center transition-colors ${fieldBorderClass}`}
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all border border-b-[3px] border-b-black/40 active:border-b active:translate-y-[1px] shadow-md cursor-pointer mt-2"
-                style={{ backgroundColor: activeColor.hex }}
+                className="w-full h-10 rounded-xl bg-[#F3D078] hover:brightness-105 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer mt-1"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{tr('حفظ وإنشاء الحساب وبدء الاستخدام 🚀', 'Create Account & Start 🚀')}</span>
+                <span>{tr('حفظ وإنشاء الحساب وبدء الاستخدام', 'Create Account & Start')}</span>
               </button>
             </form>
           )}

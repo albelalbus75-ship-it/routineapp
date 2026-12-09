@@ -114,7 +114,13 @@ export default function App() {
   const [spiritualSubSection, setSpiritualSubSection] = useState<'hub' | SpiritualSectionType>('hub');
   const [selectedSurah, setSelectedSurah] = useState<SurahMeta | null>(null);
   const [historyStack, setHistoryStack] = useState<NavSnapshot[]>([]);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem('smart_salary_active_session_user'));
+    } catch {
+      return false;
+    }
+  });
   const [manualLocked, setManualLocked] = useState<boolean>(false);
   const [showDeveloperContact, setShowDeveloperContact] = useState<boolean>(false);
   const [activeUpdateConfig, setActiveUpdateConfig] = useState<AppVersionConfig | null>(null);
@@ -478,21 +484,6 @@ export default function App() {
           </>
         ) : (
           <>
-            <div
-              dir="rtl"
-              className="sticky top-0 z-50 bg-[#0F0F10] border-b border-[#D4AF37]/40 px-4 py-2.5 flex items-center justify-between"
-            >
-              <span className="text-xs font-bold text-zinc-300">
-                أدوات Routine Pro المتقدمة (المصحف، مواقيت الصلاة، الإعدادات)
-              </span>
-              <button
-                type="button"
-                onClick={() => setRoutineProMode(true)}
-                className="rounded-xl bg-[#D4AF37] px-3.5 py-1.5 text-xs font-black text-[#0F0F10] hover:brightness-110 transition cursor-pointer"
-              >
-                ← العودة إلى Routine Pro
-              </button>
-            </div>
             <NavigationDrawer
               activeTab={activeTab}
               activeSpiritualSection={spiritualSubSection}
@@ -523,6 +514,7 @@ export default function App() {
                 setManualLocked(true);
                 setIsAuthenticated(false);
               }}
+              onReturnToRoutinePro={() => setRoutineProMode(true)}
               hideGenderSwitch={true}
             />
 

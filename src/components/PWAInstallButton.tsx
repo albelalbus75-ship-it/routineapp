@@ -40,9 +40,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               ? tr('تثبيت على الآيفون / الآيباد', 'Install on iPhone / iPad')
               : tr('تثبيت التطبيق على الجهاز', 'Install app on device')
           }
-          className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl border border-white/55 dark:border-white/20 bg-white/30 dark:bg-white/10 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] shadow-[0_6px_14px_rgba(15,23,42,0.1),inset_0_1px_1px_rgba(255,255,255,0.8)] hover:bg-white/50 transition-all cursor-pointer"
+          className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE0E6] dark:border-[#2E3642] bg-white dark:bg-[#1A1F26] px-3 text-xs font-semibold text-[#181D24] dark:text-[#F1F4F8] hover:border-[#D4AF37]/60 transition-all whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Download className="h-3.5 w-3.5" style={{ color: accentColor }} />
+          <Download className="h-3.5 w-3.5 shrink-0" style={{ color: accentColor }} />
           <span>{tr('تثبيت التطبيق', 'Install App')}</span>
         </button>
 

@@ -13,8 +13,8 @@ android {
         applicationId = "com.albahri.routineapp"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("versionCode")?.toString()?.toIntOrNull()) ?: 4
+        versionName = (project.findProperty("versionName")?.toString()) ?: "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -22,9 +22,27 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.keystore")
+            storePassword = "routineapp2026"
+            keyAlias = "routineapp_release"
+            keyPassword = "routineapp2026"
+            storeType = "PKCS12"
+        }
+        getByName("debug") {
+            storeFile = file("release.keystore")
+            storePassword = "routineapp2026"
+            keyAlias = "routineapp_release"
+            keyPassword = "routineapp2026"
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -33,6 +51,7 @@ android {
         debug {
             applicationIdSuffix = ""
             isDebuggable = true
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

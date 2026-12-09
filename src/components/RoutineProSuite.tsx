@@ -502,21 +502,23 @@ export function RoutineProSuite({
             </div>
           </div>
 
-          {/* أزرار الشريط العلوي: السلسلة 🔥، البحث، الإشعارات، والوصول السريع للمصحف والإعدادات */}
+          {/* أزرار الشريط العلوي المتناسقة: السلسلة 🔥، البحث، الإشعارات، والأدوات */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
               title="سلسلة الالتزام اليومي"
-              className="flex items-center gap-1.5 rounded-xl bg-[#1A1A1C] border border-[#D4AF37]/40 px-2.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#D4AF37]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1A1A1C] border border-[#D4AF37]/40 px-2.5 sm:px-3 text-xs font-extrabold text-[#D4AF37] whitespace-nowrap shrink-0"
             >
-              <Flame className="h-4 w-4 text-amber-400 fill-amber-400" />
-              <span>{state.streakDays} أيام متتالية</span>
+              <Flame className="h-4 w-4 text-amber-400 fill-amber-400 shrink-0" />
+              <span className="tabular-nums">{state.streakDays}</span>
+              <span className="hidden sm:inline">أيام متتالية</span>
+              <span className="sm:hidden">يوم</span>
             </div>
 
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="بحث"
-              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
                 searchOpen
                   ? 'bg-[#D4AF37] text-[#0F0F10] border-[#D4AF37]'
                   : 'bg-[#1A1A1C] text-zinc-300 border-white/10 hover:border-[#D4AF37]/50'
